@@ -589,12 +589,12 @@ export default function MobileControls() {
           </div>
         )}
         {mailOn && mailOpen && (
-          <div data-mail-list style={{ ...styles.mailList, ...(pad ? { left: pad.mailList.x0, top: pad.mailList.y0, width: pad.mailList.x1 - pad.mailList.x0 } : { [side]: 182 * k, bottom: -lay.anchorBottom * k + 8, width: 150 * k }) }}>
+          <div data-mail-list style={{ ...styles.mailList, ...(pad ? { left: pad.mailList.x0, top: pad.mailList.y0, width: pad.mailList.x1 - pad.mailList.x0, gap: pad.mailList.gap, padding: pad.mailList.padding, boxSizing: 'border-box' } : { [side]: 182 * k, bottom: -lay.anchorBottom * k + 8, width: 150 * k }) }}>
             {MAIL_ITEMS.map((it) => (
               <div
                 key={it.id} data-mail-item={it.id}
                 onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); if (sendMail(it.id)) setMailOpen(false) }}
-                style={{ ...styles.mailItem, height: 48, ...(mailMeter >= it.cost ? styles.mailItemOn : null) }}
+                style={{ ...styles.mailItem, height: pad ? pad.mailList.rowH : 48, ...(mailMeter >= it.cost ? styles.mailItemOn : null) }}
               >
                 <span>{it.label.toUpperCase()}</span><span>{it.cost}</span>
               </div>

@@ -2,11 +2,20 @@ import { useEffect, useMemo, useState } from 'react'
 import { useGameStore } from './store'
 import { useSettings } from './settings'
 import useMenuEnv from './menuTouch'
-import { padActive, padLayout } from './mobileLayout'
+import { padActive } from './mobileLayout'
 
-// The upright-phone control pad (mobileLayout.js): { ...padLayout } while it shows, null otherwise.
+// The upright-phone control pad (padGeometry.js): { ...padLayout } while it shows, null otherwise.
 // Game sizes the 3D view from it, MobileControls and PadPanel draw into it. Every caller derives the
 // same numbers from the same inputs (viewport, safe-area insets, button size, handedness).
+//
+// The padChunk module (geometry + the pad panel) is a lazy chunk (about 1.5 kB gzip that desktop never needs): any touch screen starts
+// fetching it, in landscape and in the menus too, so it is there long before a run goes upright. Until it
+// has loaded the pad is simply off (the full-screen layout), never half drawn.
+let geom = null
+let geomLoad = null
+// The pad panel component, once the chunk is in (non-null whenever usePadLayout returns a pad).
+export const padPanel = () => geom?.PadPanel
+const loadGeom = () => (geomLoad ??= import('./padChunk').then((m) => { geom = m }).catch(() => { geomLoad = null }))
 
 // Safe-area insets in px (CSS env() is not readable from JS, so a hidden probe carries them as padding).
 let probe = null
@@ -39,10 +48,16 @@ export default function usePadLayout() {
   const phase = useGameStore((s) => s.phase)
   const shopOpen = useGameStore((s) => s.shopOpen)
   const frozen = useGameStore((s) => !!(s.director?.active && s.director.role !== 'defender'))
+  const mail = useGameStore((s) => s.runMode === 'versus' && s.versus.mode === 'mail')   // reserves MAIL's slot, fixed for the run
   const buttonSize = useSettings((s) => s.buttonSize)
   const leftHanded = useSettings((s) => s.leftHanded)
   const [vp, setVp] = useState(readViewport)
-  const on = padActive({ touch, portrait, phase, shopOpen, frozen })
+  const [, setLoaded] = useState(!!geom)
+  const on = !!geom && padActive({ touch, portrait, phase, shopOpen, frozen })
+
+  useEffect(() => {
+    if (touch && !geom) loadGeom().then(() => { if (geom) setLoaded(true) })
+  }, [touch])
 
   useEffect(() => {
     const update = () => setVp((cur) => { const next = readViewport(); return sameVp(cur, next) ? cur : next })
@@ -60,7 +75,7 @@ export default function usePadLayout() {
 
   const k = buttonSize === 'large' ? 1.2 : 1
   return useMemo(
-    () => (on ? padLayout({ w: vp.w, h: vp.h, k, leftHanded, insets: { l: vp.l, r: vp.r, t: vp.t, b: vp.b } }) : null),
-    [on, vp, k, leftHanded],
+    () => (on ? geom.padLayout({ w: vp.w, h: vp.h, k, leftHanded, mail, insets: { l: vp.l, r: vp.r, t: vp.t, b: vp.b } }) : null),
+    [on, vp, k, leftHanded, mail],
   )
 }

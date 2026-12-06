@@ -13,6 +13,7 @@ import { loadDuelUi } from '../versusChunks'
 import CoopFx from './CoopFx'   // W5 co-op down / revive
 import { getIsPortrait } from '../menuTouch'
 import { portraitBadgeTop } from '../mobileLayout'
+import usePadLayout from '../usePadLayout'
 
 // Seed Duel's rival stat: own chunk, mounted only in a duel run.
 const DuelHudStat = lazy(() => loadDuelUi().then((m) => ({ default: m.DuelHudStat })))
@@ -158,6 +159,7 @@ function getIsMobileHud() {
 export default function HUD() {
   const [isMobile, setIsMobile] = useState(getIsMobileHud)
   const [portrait, setPortrait] = useState(getIsPortrait)
+  const pad = usePadLayout()
   const versusRun = useGameStore((s) => s.runMode === 'versus')   // room for the MAIL button row
   const [showHints, setShowHints] = useState(hintsActive)
   const phase = useGameStore((s) => s.phase)
@@ -198,6 +200,7 @@ export default function HUD() {
   const canAfford = canUpgrade ? money >= upgradeCost : money >= activeCost
   // Upright phone (the control pad is up): the stat bar sits beside the pause button; health and ammo are on the pad (PadPanel).
   const portraitHud = isMobile && portrait
+  const onPad = !!pad   // health and ammo are on the pad (not before its chunk has loaded)
   const topBarStyle = isMobile ? { ...styles.topBar, ...styles.mobileTopBar, ...(portraitHud ? styles.portraitTopBar : null) } : styles.topBar
   const statStyle = isMobile ? { ...styles.stat, ...styles.mobileStat } : styles.stat
   const labelStyle = isMobile ? { ...styles.label, ...styles.mobileLabel } : styles.label
@@ -290,7 +293,7 @@ export default function HUD() {
 
 
       {/* Weapon info — bottom right (upright phone: on the pad) */}
-      {portraitHud ? null : activeItem === 'knife' ? (
+      {onPad ? null : activeItem === 'knife' ? (
         <div style={ammoBoxStyle}>
           <div style={weaponLabelStyle}>KNIFE</div>
           {knifeCooldown > 0 ? (
@@ -413,7 +416,7 @@ export default function HUD() {
           </div>
         </div>
       )}
-      {isMobile && !portraitHud && (
+      {isMobile && !onPad && (
         <div style={styles.mobileHpBox}>
           <div style={styles.hpBarOuter}>
             <div style={{ ...styles.hpBarInner, width: `${hpPct * 100}%`, background: hpColor }} />

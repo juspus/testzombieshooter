@@ -11,6 +11,10 @@ start of every session. Keep entries short — a few lines each.
   (`lofiSize.js`); portrait cluster + HUD rows in `mobileLayout.js`; no landscape lock, manifest
   orientation any. Landscape untouched (tests pin it). Main chunk 160.7 kB gzip vs 162 limit: tight.
   Not done: two-browser mail-smoke portrait block written but not run.
+  Owner follow-up same day: "controls at the bottom, view above, emulator like" (card r-portrait-pad):
+  upright touch runs split into a [data-view] box (canvas + HUD) over a solid pad (~38%, stick left,
+  buttons right, HP / ammo strip; drags on view or empty pad look). Pad geometry + PadPanel are a lazy
+  chunk (padChunk.js) to keep main at 161.5 kB; limit 162 not raised.
 
 - JOIN MID-RUN + PHONE LAYOUT (2026-11-22, cards r-midjoin, r-mobiletext; PR #144 with
   r-continue). Owner picked a PUBLIC list of open runs (not friends-only) and pistol + money scaled

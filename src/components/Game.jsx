@@ -28,8 +28,7 @@ import ModifierFx from './ModifierFx'
 import FrameGovernor from './FrameGovernor'
 import VoiceChat from './VoiceChat'
 import useMobileViewport from '../useMobileViewport'
-import usePadLayout from '../usePadLayout'
-import PadPanel from './PadPanel'
+import usePadLayout, { padPanel } from '../usePadLayout'
 import { getInitialMapId } from '../maps'
 import { fovForAspect } from '../cameraFov'
 import { initAnalytics } from '../analytics'
@@ -120,6 +119,7 @@ export default function Game() {
   const dirFrozen = useGameStore((s) => s.director?.active && s.director.role !== 'defender')
   // Upright phone during a run: the 3D view is the top of the screen, the control pad the bottom (mobileLayout.js).
   const pad = usePadLayout()
+  const PadPanel = pad ? padPanel() : null   // the pad's own lazy chunk (usePadLayout loads it); not part of the scene's Suspense
   const isPlaying = phase === 'playing'
   const isActive = phase === 'playing' || phase === 'intermission'
   const inGame = phase === 'playing' || phase === 'wave_clear' || phase === 'intermission'
@@ -207,7 +207,7 @@ export default function Game() {
 
       {isActive && !dirFrozen && <HUD />}
       </div>
-      {pad && <PadPanel pad={pad} />}
+      {PadPanel && <PadPanel pad={pad} />}
       <VoiceChat />
       {!dirFrozen && <MobileControls />}
       {!dirFrozen && <Shop />}

@@ -1,6 +1,6 @@
 import { useGameStore } from '../store'
 import { weaponName } from '../weaponRules'
-import { PAD_STRIP_H } from '../mobileLayout'
+import { PAD_STRIP_H } from '../padGeometry'
 
 // The pad's status strip (lazy chunk, loaded by PadPanel): health on one side, weapon + ammo on the other.
 
