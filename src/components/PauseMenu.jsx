@@ -5,6 +5,8 @@ import { useSettings, SENS_MIN, SENS_MAX, OPACITY_MIN, OPACITY_MAX } from '../se
 import { getBrightness, setBrightness, BRIGHTNESS_MIN, BRIGHTNESS_MAX } from '../brightness'
 import { installAudioUnlock, playVolumePreview } from '../sounds'
 import { usePublicRoom, canOpenRoom } from '../lateJoin'
+import useMenuEnv from '../menuTouch'
+import { PORTRAIT_AWAY_TOP } from '../mobileLayout'
 
 const FONT = 'Courier New, monospace'
 const MIN_TAP = 44
@@ -39,6 +41,7 @@ export default function PauseLayer() {
   const glLost = usePauseUi((s) => s.glLost)
   const glFailed = usePauseUi((s) => s.glFailed)
   const touch = useIsTouch()
+  const { portrait } = useMenuEnv()
   const active = phase === 'playing' || phase === 'intermission'
   const guest = mpConnected && mpRole === 'guest'
   const versusLive = useGameStore((s) => s.runMode === 'versus' && s.versus.linked)
@@ -48,8 +51,7 @@ export default function PauseLayer() {
     return installLifecycle()
   }, [])
 
-  const portrait = typeof window !== 'undefined' && window.innerHeight > window.innerWidth
-  const showButton = touch && active && !menu && !shopOpen && !portrait && !glLost
+  const showButton = touch && active && !menu && !shopOpen && !glLost
 
   return (
     <>
@@ -64,7 +66,7 @@ export default function PauseLayer() {
         </button>
       )}
       {active && partnerAway && mpConnected && !menu && (
-        <div style={S.away}>PARTNER AWAY</div>
+        <div style={touch && portrait ? { ...S.away, ...S.awayPortrait } : S.away}>PARTNER AWAY</div>
       )}
       {menu && active && (
         <div style={S.root} onContextMenu={(e) => e.preventDefault()}>
@@ -259,6 +261,8 @@ const S = {
     zIndex: 8, pointerEvents: 'none', fontFamily: FONT, fontSize: 11, letterSpacing: 3, color: '#ffb347',
     background: 'rgba(0,0,0,0.55)', padding: '3px 10px', borderRadius: 3,
   },
+  // Upright phone: the HUD's stat row (and the modifier badge above this line) own the top of the 3D view, so it sits below them
+  awayPortrait: { top: PORTRAIT_AWAY_TOP },
   away2: { fontFamily: FONT, fontSize: 14, letterSpacing: 2, color: '#ffb347' },
   roomLine: { fontFamily: FONT, fontSize: 12, letterSpacing: 2, color: '#88cc44', textAlign: 'center', maxWidth: '80vw' },
   root: {

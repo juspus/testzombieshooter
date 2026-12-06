@@ -5,6 +5,8 @@ import { useSettings, DEFAULT_BUTTON_OPACITY } from '../settings'
 import { usePauseUi } from '../pause'
 import { MAIL_ITEMS } from '../mail'
 import { sendMail } from '../mailRuntime'
+import usePadLayout from '../usePadLayout'
+import { HIT_PAD, FIRE_R, USE_R, SMALL_R, STICK_TOP, clusterLayout } from '../mobileLayout'
 
 function getIsMobile() {
   if (typeof window === 'undefined') return false
@@ -14,29 +16,17 @@ function getIsMobile() {
   return Boolean(coarsePointer || (touchPoints && mobileSized))
 }
 
-// Layout. All button geometry is in CSS px relative to the FIRE button centre (dx right, dy up),
-// scaled by `k` for the large-buttons setting and mirrored for left-handed play.
-export const HIT_PAD = 8                       // invisible ring around every button's drawn circle
-const FIRE_R = 32
-const USE_R = 26
-const SMALL_R = 24
-const CLUSTER_OFFS = {
-  reload: [-87, -30],
-  swap: [-72, 57],
-  gren: [-11, 91],
-  cycle: [47, 79],
-  use: [-112, 116],
-  mail: [-150, 10],      // Zombie Mail (versus only): left of RELOAD, clear of every other button
-}
-const ANCHOR_RIGHT = 84                        // FIRE centre to the screen edge (room for CYCLE + margin)
-const ANCHOR_BOTTOM = 70
-// The stick zone and the look zone share one edge: 40% of the screen plus the safe-area inset on
-// the stick's side, so a notch never leaves the look zone under the stick.
+// Layout numbers live in ../mobileLayout.js (pure, unit-tested). Landscape: `clusterLayout()` gives the
+// anchor and the button offsets from the FIRE centre, the buttons float over the full-screen view. Upright
+// phone during a run: `usePadLayout()` gives the control pad (stick zone, buttons and mail list in screen px)
+// under the 3D view; the look zone then spans the whole screen, with the stick zone laid over its pad half.
+export { HIT_PAD }
 const INSET_L = 'max(0px, env(safe-area-inset-left))'
 const INSET_R = 'max(0px, env(safe-area-inset-right))'
 const INSET_B = 'max(0px, env(safe-area-inset-bottom))'
+// Landscape: the stick zone and the look zone share one edge: 40% of the screen plus the safe-area inset
+// on the stick's side, so a notch never leaves the look zone under the stick.
 export const stickZoneWidth = (leftHanded) => `calc(40% + ${leftHanded ? INSET_R : INSET_L})`
-const STICK_TOP = 110                          // keep clear of the pause button and the HUD top
 
 // How many pixels of movement turns a tap into a drag
 const DRAG_THRESHOLD = 10
@@ -49,6 +39,7 @@ export default function MobileControls() {
   const nearWindowId = useGameStore((s) => s.nearWindowId)
   const nearDoorId = useGameStore((s) => s.nearDoorId)
   const [isMobile, setIsMobile] = useState(getIsMobile)
+  const pad = usePadLayout()   // upright phone during a run: the control pad (else null)
   const [stick, setStick] = useState({ on: false, cx: 0, cy: 0, x: 0, y: 0 })
   const buttonSize = useSettings((s) => s.buttonSize)
   const buttonOpacity = useSettings((s) => s.buttonOpacity)
@@ -486,17 +477,25 @@ export default function MobileControls() {
   const sgn = leftHanded ? -1 : 1
   const insetSide = leftHanded ? INSET_L : INSET_R
   const zoneW = stickZoneWidth(leftHanded)
+  const lay = clusterLayout()
+  const offs = lay.offs
   const glassBg = `rgba(10, 12, 16, ${alpha(0.55)})`
   // One button of the cluster, centred on (dx, dy) from the FIRE centre (dx right, dy up);
   // The cluster anchor is a zero-size box at the FIRE centre, so `side`/`bottom` offsets of a child are
   // measured from that centre. Left-handed mirrors dx by switching `side`.
-  const inward = ([dx, dy], r) => ({
-    position: 'absolute',
-    [side]: (-dx) * k - r * k,
-    bottom: dy * k - r * k,
-    width: 2 * r * k,
-    height: 2 * r * k,
-  })
+  // On the pad every button is placed in screen px from padLayout instead.
+  const inward = ([dx, dy], r, id) => {
+    if (pad) {
+      const b = pad.buttons[id]
+      return { position: 'absolute', left: b.cx - b.r, top: b.cy - b.r, width: 2 * b.r, height: 2 * b.r }
+    }
+    return { position: 'absolute', [side]: (-dx) * k - r * k, bottom: dy * k - r * k, width: 2 * r * k, height: 2 * r * k }
+  }
+  const stickW = pad ? pad.stick.x1 - pad.stick.x0 : 0
+  // On the pad each button sits in a dark well (the pad is a solid panel, not glass over the picture).
+  const WELL = '0 0 0 3px #08090c, 0 0 0 4px rgba(255,255,255,0.07)'
+  const ringStyle = pad ? { boxShadow: WELL } : null
+  const fireRing = { boxShadow: `${WELL}, 0 0 16px rgba(180,40,20,0.35)` }
 
   return (
     <div ref={rootRef} style={styles.root} {...touchGuards}>
@@ -504,7 +503,7 @@ export default function MobileControls() {
           (right in left-handed mode), below the top strip that holds the pause button and HUD. */}
       <div
         data-stick-zone
-        style={{ ...styles.moveZone, top: STICK_TOP, width: zoneW, [leftHanded ? 'right' : 'left']: 0 }}
+        style={{ ...styles.moveZone, ...(pad ? { top: pad.padTop, width: stickW, zIndex: 1 } : { top: STICK_TOP, width: zoneW }), [leftHanded ? 'right' : 'left']: 0 }}
         onPointerDown={onMoveStart}
         onPointerMove={onMove}
         onPointerUp={onMoveEnd}
@@ -517,8 +516,12 @@ export default function MobileControls() {
           data-stick-hint
           style={{
             ...styles.stickHint,
-            [side === 'right' ? 'left' : 'right']: `calc(max(14px, ${leftHanded ? INSET_R : INSET_L}) + 13px)`,
-            bottom: `calc(max(14px, ${INSET_B}) + 13px)`,
+            ...(pad
+              ? { left: pad.hint.cx - pad.hint.r, top: pad.hint.cy - pad.hint.r }
+              : {
+                [side === 'right' ? 'left' : 'right']: `calc(max(14px, ${leftHanded ? INSET_R : INSET_L}) + 13px)`,
+                bottom: `calc(max(14px, ${INSET_B}) + 13px)`,
+              }),
             opacity: Math.min(1, op / DEFAULT_BUTTON_OPACITY) * 0.5,
           }}
         />
@@ -535,10 +538,12 @@ export default function MobileControls() {
       )}
 
       {/* Look zone: everything beside the stick zone, button area included. Its inner edge is the
-          stick zone's edge (same expression), so the two never overlap, with or without a notch. */}
+          stick zone's edge (same expression), so the two never overlap, with or without a notch.
+          On the pad it is the whole screen (the 3D view and the pad's free space); the stick zone is
+          laid over it (zIndex 1) and takes the touches that start there. */}
       <div
         data-look-zone
-        style={{ ...styles.lookZone, [leftHanded ? 'left' : 'right']: 0, [leftHanded ? 'right' : 'left']: zoneW }}
+        style={{ ...styles.lookZone, ...(pad ? { left: 0, right: 0 } : { [leftHanded ? 'left' : 'right']: 0, [leftHanded ? 'right' : 'left']: zoneW }) }}
         onPointerDown={onLookStart}
         onPointerMove={onLookMove}
         onPointerUp={onLookEnd}
@@ -551,51 +556,52 @@ export default function MobileControls() {
         data-cluster
         style={{
           position: 'absolute', width: 0, height: 0, pointerEvents: 'none',
-          [side]: `calc(${insetSide} + ${ANCHOR_RIGHT * k}px)`,
-          bottom: `calc(${INSET_B} + ${ANCHOR_BOTTOM * k}px)`,
+          ...(pad
+            ? { left: 0, top: 0 }
+            : { [side]: `calc(${insetSide} + ${lay.anchorRight * k}px)`, bottom: `calc(${INSET_B} + ${lay.anchorBottom * k}px)` }),
         }}
       >
         <div
           ref={shootBtnRef} data-btn="fire"
-          style={{ ...styles.roundBtn, ...styles.shootBtn, ...inward([0, 0], FIRE_R), background: `rgba(120,20,8,${alpha(0.68)})` }}
+          style={{ ...styles.roundBtn, ...styles.shootBtn, ...(pad ? fireRing : null), ...inward([0, 0], FIRE_R, 'fire'), background: `rgba(120,20,8,${alpha(0.68)})` }}
         >●</div>
         <div
           ref={interactBtnRef} data-btn="use"
           style={{
-            ...styles.roundBtn, ...styles.interactBtn, ...inward(CLUSTER_OFFS.use, USE_R), background: glassBg,
+            ...styles.roundBtn, ...styles.interactBtn, ...ringStyle, ...inward(offs.use, USE_R, 'use'), background: glassBg,
             ...(showInteractHint ? { ...styles.interactActive, background: `rgba(70,46,0,${alpha(0.68)})` } : {}),
           }}
         >USE</div>
-        <div ref={reloadBtnRef} data-btn="reload" style={{ ...styles.roundBtn, ...styles.reloadBtn, ...inward(CLUSTER_OFFS.reload, SMALL_R), background: `rgba(8,12,22,${alpha(0.55)})` }}>↻</div>
-        <div ref={swapBtnRef} data-btn="knife" style={{ ...styles.roundBtn, ...styles.swapBtn, ...inward(CLUSTER_OFFS.swap, SMALL_R), background: glassBg }}>{swapIcon}</div>
+        <div ref={reloadBtnRef} data-btn="reload" style={{ ...styles.roundBtn, ...styles.reloadBtn, ...ringStyle, ...inward(offs.reload, SMALL_R, 'reload'), background: `rgba(8,12,22,${alpha(0.55)})` }}>↻</div>
+        <div ref={swapBtnRef} data-btn="knife" style={{ ...styles.roundBtn, ...styles.swapBtn, ...ringStyle, ...inward(offs.swap, SMALL_R, 'swap'), background: glassBg }}>{swapIcon}</div>
         <div
           ref={grenBtnRef} data-btn="grenade"
-          style={{ ...styles.roundBtn, ...styles.grenBtn, ...inward(CLUSTER_OFFS.gren, SMALL_R), background: `rgba(30,40,12,${alpha(0.62)})`, ...(grenades <= 0 ? { opacity: 0.4 } : {}) }}
+          style={{ ...styles.roundBtn, ...styles.grenBtn, ...ringStyle, ...inward(offs.gren, SMALL_R, 'gren'), background: `rgba(30,40,12,${alpha(0.62)})`, ...(grenades <= 0 ? { opacity: 0.4 } : {}) }}
         >
           GREN<span style={styles.grenCount}>{grenades}</span>
         </div>
         {mailOn && (
           <div
             ref={mailBtnRef} data-btn="mail"
-            style={{ ...styles.roundBtn, ...styles.swapBtn, ...inward(CLUSTER_OFFS.mail, SMALL_R), background: `rgba(40,30,6,${alpha(0.62)})`, border: '1px solid rgba(255,200,80,0.6)', color: mailOpen ? '#ffe9a8' : '#f4efe4' }}
+            style={{ ...styles.roundBtn, ...styles.swapBtn, ...ringStyle, ...inward(offs.mail, SMALL_R, 'mail'), background: `rgba(40,30,6,${alpha(0.62)})`, border: '1px solid rgba(255,200,80,0.6)', color: mailOpen ? '#ffe9a8' : '#f4efe4' }}
           >
             MAIL<span style={{ ...styles.grenCount, color: '#ffe066' }}>{Math.floor(mailMeter)}</span>
           </div>
         )}
         {mailOn && mailOpen && (
-          <div data-mail-list style={{ ...styles.mailList, [side]: 182 * k, bottom: -ANCHOR_BOTTOM * k + 8, width: 150 * k }}>
+          <div data-mail-list style={{ ...styles.mailList, ...(pad ? { left: pad.mailList.x0, top: pad.mailList.y0, width: pad.mailList.x1 - pad.mailList.x0, gap: pad.mailList.gap, padding: pad.mailList.padding, boxSizing: 'border-box' } : { [side]: 182 * k, bottom: -lay.anchorBottom * k + 8, width: 150 * k }) }}>
             {MAIL_ITEMS.map((it) => (
               <div
                 key={it.id} data-mail-item={it.id}
                 onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); if (sendMail(it.id)) setMailOpen(false) }}
-                style={{ ...styles.mailItem, height: 48, ...(mailMeter >= it.cost ? styles.mailItemOn : null) }}
+                style={{ ...styles.mailItem, height: pad ? pad.mailList.rowH : 48, ...(mailMeter >= it.cost ? styles.mailItemOn : null) }}
               >
                 <span>{it.label.toUpperCase()}</span><span>{it.cost}</span>
               </div>
             ))}
           </div>
         )}
-        {ownedCount > 1 && <div ref={cycleBtnRef} data-btn="cycle" style={{ ...styles.roundBtn, ...styles.swapBtn, ...inward(CLUSTER_OFFS.cycle, SMALL_R), background: glassBg }}>⇄</div>}
+        {ownedCount > 1 && <div ref={cycleBtnRef} data-btn="cycle" style={{ ...styles.roundBtn, ...styles.swapBtn, ...ringStyle, ...inward(offs.cycle, SMALL_R, 'cycle'), background: glassBg }}>⇄</div>}
       </div>
     </div>
   )

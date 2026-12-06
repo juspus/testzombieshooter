@@ -24,6 +24,7 @@ vi.mock('../RemotePlayer', () => ({ default: () => null }))
 vi.mock('../NetManager', () => ({ default: () => null }))
 vi.mock('../VersusLayer', () => ({ default: () => null }))
 vi.mock('../MobileControls', () => ({ default: () => null }))
+vi.mock('../PadPanel', () => ({ default: () => <div data-testid="pad" /> }))
 vi.mock('../PauseMenu', () => ({ default: () => null, SkipHoldButton: () => null }))
 vi.mock('../../useMobileViewport', () => ({ default: () => {} }))
 vi.mock('../../sounds', () => ({ startEerieMusic: vi.fn(), stopEerieMusic: vi.fn() }))
@@ -47,6 +48,17 @@ describe('Game container', () => {
 
     // Must NOT use inset shorthand (which stretches to viewport and resizes)
     expect(style.inset).toBeFalsy()
+  })
+})
+
+describe('Game view box', () => {
+  it('fills the root when no control pad is up (menus, landscape, desktop)', () => {
+    const { container, queryByTestId } = render(<Game />)
+    const view = container.firstChild.querySelector('[data-view]')
+    expect(view).toBeTruthy()
+    expect(view.style.bottom).toBe('0px')
+    expect(view.style.height).toBe('')
+    expect(queryByTestId('pad')).toBeNull()
   })
 })
 

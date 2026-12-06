@@ -5,6 +5,17 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- PLAY UPRIGHT (2026-12-06, owner: "enable mobile vertical mode", run as Sonnet agents; card r-portrait).
+  RotateGate deleted; runs play in portrait. World FOV keeps aspect-1 horizontal FOV, vertical cap 105
+  (`cameraFov.js`); viewmodel fov 60->90 and shrunk upright; lo-fi upright keeps the 16:9 pixel budget
+  (`lofiSize.js`); portrait cluster + HUD rows in `mobileLayout.js`; no landscape lock, manifest
+  orientation any. Landscape untouched (tests pin it). Main chunk 160.7 kB gzip vs 162 limit: tight.
+  Not done: two-browser mail-smoke portrait block written but not run.
+  Owner follow-up same day: "controls at the bottom, view above, emulator like" (card r-portrait-pad):
+  upright touch runs split into a [data-view] box (canvas + HUD) over a solid pad (~38%, stick left,
+  buttons right, HP / ammo strip; drags on view or empty pad look). Pad geometry + PadPanel are a lazy
+  chunk (padChunk.js) to keep main at 161.5 kB; limit 162 not raised.
+
 - JOIN MID-RUN + PHONE LAYOUT (2026-11-22, cards r-midjoin, r-mobiletext; PR #144 with
   r-continue). Owner picked a PUBLIC list of open runs (not friends-only) and pistol + money scaled
   to wave for joiners. Join lands at the next wave countdown, never mid-fight. Needs migration

@@ -3,6 +3,8 @@ import { useGameStore, mailClock } from '../store'
 import { MAIL_ITEMS, METER_MAX, warning, warningText } from '../mail'
 import { sendMail, useMailToast } from '../mailRuntime'
 import { hintsActive } from '../hints'
+import { getIsPortrait } from '../menuTouch'
+import { PORTRAIT_MAIL_WARN_TOP, PORTRAIT_MAIL_TOAST_TOP, PORTRAIT_MAIL_HINT_TOP } from '../mobileLayout'
 
 // Zombie Mail HUD (versus runs only): the sender's bar (desktop; phones use the MAIL button in
 // MobileControls), the 5 s incoming warning line, the "Sent" toast and the first-wave hint.
@@ -27,10 +29,11 @@ export default function MailHud() {
   const wave = useGameStore((s) => s.wave)
   const toast = useMailToast((s) => s.toast)
   const [touch, setTouch] = useState(isTouchHud)
+  const [portrait, setPortrait] = useState(getIsPortrait)
   const [warn, setWarn] = useState(null)   // { text, left } | null
 
   useEffect(() => {
-    const update = () => setTouch(isTouchHud())
+    const update = () => { setTouch(isTouchHud()); setPortrait(getIsPortrait()) }
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
   }, [])
@@ -73,17 +76,19 @@ export default function MailHud() {
   }, [live])
 
   if (!live) return null
+  // Upright phone: the HUD's second row (stat bar) and modifier badge take the top; lines start below them
+  const topAt = (landscapePx, portraitTop) => (portrait ? portraitTop : landscapePx)
   const showHint = wave === 1 && hintsActive() && (phase === 'playing' || phase === 'intermission')
   return (
     <div data-testid="mail-hud" style={S.root}>
       {warn && (
-        <div data-testid="mail-warning" style={{ ...S.warn, top: touch ? 64 : 112 }}>
+        <div data-testid="mail-warning" style={{ ...S.warn, top: touch ? topAt(64, PORTRAIT_MAIL_WARN_TOP) : 112 }}>
           {warn.text}{warn.left !== null && <span style={S.warnLeft}> {warn.left}</span>}
         </div>
       )}
-      {toast && <div data-testid="mail-toast" style={{ ...S.toast, top: touch ? 100 : undefined, bottom: touch ? undefined : 150 }}>{toast.text}</div>}
+      {toast && <div data-testid="mail-toast" style={{ ...S.toast, top: touch ? topAt(100, PORTRAIT_MAIL_TOAST_TOP) : undefined, bottom: touch ? undefined : 150 }}>{toast.text}</div>}
       {showHint && (
-        <div data-testid="mail-hint" style={{ ...S.hint, top: touch ? 130 : undefined, bottom: touch ? undefined : 78 }}>
+        <div data-testid="mail-hint" style={{ ...S.hint, top: touch ? topAt(130, PORTRAIT_MAIL_HINT_TOP) : undefined, bottom: touch ? undefined : 78 }}>
           {touch ? 'Kills fill MAIL. Tap MAIL to send' : 'Kills fill MAIL. Send with 1-5'}
         </div>
       )}

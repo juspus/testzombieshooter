@@ -11,6 +11,9 @@ import GrenadeHud from './GrenadeHud'
 import { hintsActive, noteWaveStarted } from '../hints'
 import { loadDuelUi } from '../versusChunks'
 import CoopFx from './CoopFx'   // W5 co-op down / revive
+import { getIsPortrait } from '../menuTouch'
+import { portraitBadgeTop } from '../mobileLayout'
+import usePadLayout from '../usePadLayout'
 
 // Seed Duel's rival stat: own chunk, mounted only in a duel run.
 const DuelHudStat = lazy(() => loadDuelUi().then((m) => ({ default: m.DuelHudStat })))
@@ -35,13 +38,13 @@ const Crosshair = memo(function Crosshair() {
   const wrap = { position: 'absolute', top: '50%', left: '50%', width: 0, height: 0, opacity: 0.85 }
   const centered = { position: 'absolute', transform: 'translate(-50%, -50%)', background: c }
   if (shape === 'dot') {
-    return <div style={wrap}><div style={{ ...centered, width: 6, height: 6, borderRadius: '50%' }} /></div>
+    return <div data-crosshair style={wrap}><div style={{ ...centered, width: 6, height: 6, borderRadius: '50%' }} /></div>
   }
   if (shape === 'chevron') {
     // Two short lines forming a "^" whose apex sits just below screen centre.
     const arm = { ...centered, width: 11, height: 2 }
     return (
-      <div style={wrap}>
+      <div data-crosshair style={wrap}>
         <div style={{ ...arm, left: -4, top: 11, transform: 'translate(-50%, -50%) rotate(-40deg)' }} />
         <div style={{ ...arm, left: 4, top: 11, transform: 'translate(-50%, -50%) rotate(40deg)' }} />
       </div>
@@ -49,14 +52,14 @@ const Crosshair = memo(function Crosshair() {
   }
   if (shape === 'circle') {
     return (
-      <div style={wrap}>
+      <div data-crosshair style={wrap}>
         <div style={{ ...centered, background: 'transparent', width: 18, height: 18, borderRadius: '50%', border: `2px solid ${c}`, boxSizing: 'border-box' }} />
         <div style={{ ...centered, width: 4, height: 4, borderRadius: '50%' }} />
       </div>
     )
   }
   return (
-    <div style={wrap}>
+    <div data-crosshair style={wrap}>
       <div style={{ ...centered, width: 20, height: 2 }} />
       <div style={{ ...centered, width: 2, height: 20 }} />
     </div>
@@ -155,6 +158,9 @@ function getIsMobileHud() {
 
 export default function HUD() {
   const [isMobile, setIsMobile] = useState(getIsMobileHud)
+  const [portrait, setPortrait] = useState(getIsPortrait)
+  const pad = usePadLayout()
+  const versusRun = useGameStore((s) => s.runMode === 'versus')   // room for the MAIL button row
   const [showHints, setShowHints] = useState(hintsActive)
   const phase = useGameStore((s) => s.phase)
   const wave = useGameStore((s) => s.wave)
@@ -192,7 +198,10 @@ export default function HUD() {
   const activeCost = strongPlanksMode ? STRONG_PLANK_COST : PLANK_COST
   const upgradeCost = STRONG_PLANK_COST * nearPlankCount
   const canAfford = canUpgrade ? money >= upgradeCost : money >= activeCost
-  const topBarStyle = isMobile ? { ...styles.topBar, ...styles.mobileTopBar } : styles.topBar
+  // Upright phone (the control pad is up): the stat bar sits beside the pause button; health and ammo are on the pad (PadPanel).
+  const portraitHud = isMobile && portrait
+  const onPad = !!pad   // health and ammo are on the pad (not before its chunk has loaded)
+  const topBarStyle = isMobile ? { ...styles.topBar, ...styles.mobileTopBar, ...(portraitHud ? styles.portraitTopBar : null) } : styles.topBar
   const statStyle = isMobile ? { ...styles.stat, ...styles.mobileStat } : styles.stat
   const labelStyle = isMobile ? { ...styles.label, ...styles.mobileLabel } : styles.label
   const valueStyle = isMobile ? { ...styles.value, ...styles.mobileValue } : styles.value
@@ -216,7 +225,7 @@ export default function HUD() {
   }, [phase, wave])
 
   useEffect(() => {
-    const update = () => setIsMobile(getIsMobileHud())
+    const update = () => { setIsMobile(getIsMobileHud()); setPortrait(getIsPortrait()) }
     const media = window.matchMedia?.('(hover: none) and (pointer: coarse)')
     update()
     window.addEventListener('resize', update)
@@ -264,7 +273,7 @@ export default function HUD() {
             <span style={{ ...valueStyle, color: canAfford ? '#ffe066' : '#ff6644' }}>
               €{money.toFixed(2)}
             </span>
-            <MoneyGain side={isMobile} />
+            <MoneyGain side={isMobile && !portrait} />
           </div>
         </div>
       )}
@@ -272,7 +281,7 @@ export default function HUD() {
       {/* Wave 3: active wave modifier badge */}
       {phase === 'playing' && waveModifier && MODIFIERS[waveModifier] && (
         <div data-modifier-badge={waveModifier} style={{
-          position: 'absolute', top: isMobile ? 94 : 150, left: '50%', transform: 'translateX(-50%)',
+          position: 'absolute', top: portraitHud ? portraitBadgeTop(versusRun) : isMobile ? 94 : 150, left: '50%', transform: 'translateX(-50%)',
           padding: '2px 10px', borderRadius: 4, background: 'rgba(0,0,0,0.55)',
           border: `1px solid ${MODIFIERS[waveModifier].color}`, color: MODIFIERS[waveModifier].color,
           fontFamily: 'Courier New, monospace', fontSize: isMobile ? 11 : 13, letterSpacing: 3, fontWeight: 'bold',
@@ -283,8 +292,8 @@ export default function HUD() {
       )}
 
 
-      {/* Weapon info — bottom right */}
-      {activeItem === 'knife' ? (
+      {/* Weapon info — bottom right (upright phone: on the pad) */}
+      {onPad ? null : activeItem === 'knife' ? (
         <div style={ammoBoxStyle}>
           <div style={weaponLabelStyle}>KNIFE</div>
           {knifeCooldown > 0 ? (
@@ -407,7 +416,7 @@ export default function HUD() {
           </div>
         </div>
       )}
-      {isMobile && (
+      {isMobile && !onPad && (
         <div style={styles.mobileHpBox}>
           <div style={styles.hpBarOuter}>
             <div style={{ ...styles.hpBarInner, width: `${hpPct * 100}%`, background: hpColor }} />
@@ -474,6 +483,10 @@ const styles = {
     padding: '12px 40px',
     borderRadius: 8,
     border: '1px solid #333',
+  },
+  // Portrait: row 1, beside the pause button (44 px tall), vertically centred on it.
+  portraitTopBar: {
+    marginTop: 'calc(max(10px, env(safe-area-inset-top)) + 5px)',
   },
   mobileTopBar: {
     gap: 8,

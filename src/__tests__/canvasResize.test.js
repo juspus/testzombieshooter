@@ -12,6 +12,13 @@ describe('Game canvas resize', () => {
     expect(src).not.toMatch(/gl\.setSize\s*=/)
   })
 
+  it('keeps the one Canvas inside the sized [data-view] box (the pad resizes it, never remounts it)', () => {
+    const view = src.indexOf('data-view')
+    expect(view).toBeGreaterThan(0)
+    expect(src.indexOf('<Canvas')).toBeGreaterThan(view)
+    expect(src.match(/<Canvas/g)).toHaveLength(1)
+  })
+
   it('does not swap in a filtering ResizeObserver', () => {
     expect(src).not.toMatch(/polyfill\s*:/)
   })

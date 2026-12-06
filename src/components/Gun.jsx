@@ -4,6 +4,7 @@ import { useGameStore } from '../store'
 import { applySkin } from '../cosmetics'
 import * as THREE from 'three'
 import { feel } from '../cameraFeel'
+import { viewmodelParams } from '../cameraFov'
 import { WEAPONS } from '../weapons'
 import { registerFx, gun } from '../fxBus'
 
@@ -475,6 +476,8 @@ export default function Gun() {
     []
   )
 
+  const vm = useMemo(() => ({ w: 0, h: 0, fov: 60, sx: 1, sy: 1, ss: 1 }), [])
+
   const groupRef = useRef()
   const modelRef = useRef()   // meshes only: the muzzle light stays visible so the weapon scene's light count never changes
   const flashRef = useRef()
@@ -500,8 +503,15 @@ export default function Gun() {
 
   useFrame(({ gl, scene, size }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
-    weaponCamera.aspect = size.width / size.height
-    weaponCamera.updateProjectionMatrix()
+    // Aspect-aware viewmodel (cameraFov.js): landscape is fov 60 with scales 1, upright widens the fov and
+    // pulls the offsets in so the gun stays in frame. Recomputed only when the size changes.
+    if (vm.w !== size.width || vm.h !== size.height) {
+      vm.w = size.width; vm.h = size.height
+      viewmodelParams(size.width / size.height, vm)
+      weaponCamera.aspect = size.width / size.height
+      weaponCamera.fov = vm.fov
+      weaponCamera.updateProjectionMatrix()
+    }
 
     if (recoil.current > 0) recoil.current = Math.max(0, recoil.current - delta * 10)
     if (flashRef.current) {
@@ -570,6 +580,9 @@ export default function Gun() {
       g.position.y += -feel.lagY * 0.8 + feel.gunBobY
       g.rotation.y -= feel.lagX
       g.rotation.x -= feel.lagY
+      g.position.x *= vm.sx
+      g.position.y *= vm.sy
+      g.scale.setScalar(vm.ss)
       if (modelRef.current) modelRef.current.visible = !useGameStore.getState().benchBusy   // the gun is inside the Upgrade Bench
       g.updateMatrixWorld()
     }
@@ -585,6 +598,8 @@ export default function Gun() {
             : isCrossbow
               ? new THREE.Vector3(0.15, -0.16, -0.7)
               : new THREE.Vector3(0.22, -0.20, -0.69)
+    muzzleLocal.x *= vm.sx
+    muzzleLocal.y *= vm.sy
     muzzleLocal.applyMatrix4(camera.matrixWorld)
     _muzzleWorld.copy(muzzleLocal)
 

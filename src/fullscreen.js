@@ -1,6 +1,7 @@
-// Android / Chrome: go fullscreen and lock landscape on the tap that starts a run.
-// Both calls are best effort: no-ops on iPhone (no Fullscreen API on documentElement), on desktop
-// (never forced there) and wherever the browser refuses. Must run inside a user gesture.
+// Android / Chrome: go fullscreen on the tap that starts a run.
+// Best effort: a no-op on iPhone (no Fullscreen API on documentElement), on desktop (never forced there)
+// and wherever the browser refuses. The orientation is not locked: phones play upright or sideways.
+// Must run inside a user gesture.
 import { isIos } from './installHint'
 import { getIsTouchScreen } from './menuTouch'
 
@@ -14,13 +15,6 @@ export function enterRunFullscreen() {
     try {
       if (!document.fullscreenElement && el.requestFullscreen) p = el.requestFullscreen()
     } catch { /* ignore */ }
-    const lock = () => {
-      try {
-        const r = screen.orientation?.lock?.('landscape')
-        r?.catch?.(() => {})
-      } catch { /* ignore */ }
-    }
-    if (p && typeof p.then === 'function') p.then(lock, () => {})
-    else lock()
+    p?.catch?.(() => {})
   } catch { /* never block starting a run */ }
 }

@@ -118,7 +118,8 @@ const PartnerArrow = memo(function PartnerArrow() {
       if (!rp) { el.style.opacity = '0'; return }
       const th = relativeBearing(viewState.x, viewState.z, viewState.yaw, rp.x, rp.z)
       if (Math.abs(th) < 0.5) { el.style.opacity = '0'; return }   // roughly on screen: the in-world marker is enough
-      const w = window.innerWidth, h = window.innerHeight
+      const host = el.parentElement   // the HUD box: the 3D view (the whole screen unless the control pad is up)
+      const w = host?.clientWidth || window.innerWidth, h = host?.clientHeight || window.innerHeight
       const x = w / 2 + Math.sin(th) * w * 0.42
       const y = h / 2 - Math.cos(th) * h * 0.36
       el.style.opacity = '1'

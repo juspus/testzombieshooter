@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { onToast } from '../gameEvents'
 import { useGameStore } from '../store'
+import useMenuEnv from '../menuTouch'
+import { PORTRAIT_TOAST_TOP } from '../mobileLayout'
 import { CheckIcon, StarIcon, ChevronIcon } from './Icons'
 
 // Wave 4: challenge / achievement toasts. Events are rare (a few per run), so plain
@@ -16,6 +18,7 @@ export default function ProgressToasts() {
   // a floating toast there sat on top of the title.
   const dead = useGameStore((s) => s.phase === 'dead')
   const seq = useRef(0)
+  const { touch, portrait } = useMenuEnv()
 
   useEffect(() => onToast((t) => {
     const id = ++seq.current
@@ -25,7 +28,7 @@ export default function ProgressToasts() {
 
   if (!items.length || dead) return null
   return (
-    <div data-testid="progress-toasts" style={styles.wrap}>
+    <div data-testid="progress-toasts" style={touch && portrait ? styles.wrapPortrait : styles.wrap}>
       <style>{'@keyframes cabinToastIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}'}</style>
       {items.map((t) => (
         <div key={t.id} style={{ ...styles.toast, borderColor: COLORS[t.kind] ?? '#888', animation: 'cabinToastIn 0.25s ease-out' }}>
@@ -40,21 +43,25 @@ export default function ProgressToasts() {
   )
 }
 
+const WRAP = {
+  position: 'absolute',
+  top: 'max(44px, calc(env(safe-area-inset-top) + 36px))',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 6,
+  zIndex: 60,
+  pointerEvents: 'none',
+  fontFamily: 'Courier New, monospace',
+  maxWidth: '86vw',
+}
+
 const styles = {
-  wrap: {
-    position: 'absolute',
-    top: 'max(44px, calc(env(safe-area-inset-top) + 36px))',
-    left: '50%',
-    transform: 'translateX(-50%)',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 6,
-    zIndex: 60,
-    pointerEvents: 'none',
-    fontFamily: 'Courier New, monospace',
-    maxWidth: '86vw',
-  },
+  wrap: WRAP,
+  // Upright phone: the HUD's stat row and the modifier badge sit where the toasts go in landscape.
+  wrapPortrait: { ...WRAP, top: PORTRAIT_TOAST_TOP },
   toast: {
     display: 'flex',
     alignItems: 'center',

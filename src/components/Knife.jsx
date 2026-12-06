@@ -4,6 +4,7 @@ import { useGameStore } from '../store'
 import * as THREE from 'three'
 import { KNIFE_PALETTES } from '../cosmetics'
 import { registerFx, knife } from '../fxBus'
+import { viewmodelParams } from '../cameraFov'
 
 const SWING_DUR = 0.35  // seconds for full swing arc
 
@@ -104,6 +105,8 @@ export default function Knife() {
 
   const weaponCamera = useMemo(() => new THREE.PerspectiveCamera(60, 1, 0.01, 10), [])
 
+  const vm = useMemo(() => ({ w: 0, h: 0, fov: 60, sx: 1, sy: 1, ss: 1 }), [])
+
   const groupRef = useRef()
   const swingT = useRef(0)  // counts from 1 → 0 during swing
 
@@ -112,8 +115,13 @@ export default function Knife() {
 
   useFrame(({ gl, scene, size }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05)
-    weaponCamera.aspect = size.width / size.height
-    weaponCamera.updateProjectionMatrix()
+    if (vm.w !== size.width || vm.h !== size.height) {   // aspect-aware viewmodel (cameraFov.js), only on resize
+      vm.w = size.width; vm.h = size.height
+      viewmodelParams(size.width / size.height, vm)
+      weaponCamera.aspect = size.width / size.height
+      weaponCamera.fov = vm.fov
+      weaponCamera.updateProjectionMatrix()
+    }
 
     if (swingT.current > 0) swingT.current = Math.max(0, swingT.current - delta / SWING_DUR)
 
@@ -123,8 +131,8 @@ export default function Knife() {
 
       // Right-to-left slash: sweep across screen in X, roll wrist through Z
       groupRef.current.position.set(
-        0.22 - arc * 0.42,   // sweeps from right to left across screen
-        -0.16 + arc * 0.06,  // slight rise at peak
+        (0.22 - arc * 0.42) * vm.sx,   // sweeps from right to left across screen
+        (-0.16 + arc * 0.06) * vm.sy,  // slight rise at peak
         -0.28 - arc * 0.04,
       )
       groupRef.current.rotation.set(
@@ -132,6 +140,7 @@ export default function Knife() {
          0.10 + arc * 0.25,  // yaw inward as blade crosses body
         -0.30 - arc * 1.80,  // strong Z roll — wrist rotating through the slash
       )
+      groupRef.current.scale.setScalar(vm.ss)
     }
 
     if (activeItem !== 'knife') return

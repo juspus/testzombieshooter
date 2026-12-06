@@ -28,13 +28,14 @@ import ModifierFx from './ModifierFx'
 import FrameGovernor from './FrameGovernor'
 import VoiceChat from './VoiceChat'
 import useMobileViewport from '../useMobileViewport'
+import usePadLayout, { padPanel } from '../usePadLayout'
 import { getInitialMapId } from '../maps'
+import { fovForAspect } from '../cameraFov'
 import { initAnalytics } from '../analytics'
 import { initProgression } from '../progressTracker'
 import { initRunSave } from '../runSave'
 import ProgressToasts from './ProgressToasts'
 import PauseLayer from './PauseMenu'
-import RotateGate from './RotateGate'
 import { installWakeLock } from '../wakeLock'
 import { handleContextLost, handleContextRestored } from '../pause'
 import PerfOverlay, { PERF_ON, BENCH_ON } from './PerfOverlay'
@@ -97,6 +98,18 @@ function ForceRenderOnShopOpen() {
   return null
 }
 
+// Wider vertical FOV on tall screens (cameraFov.js). Resize-driven only: never in a frame loop.
+function CameraFov() {
+  const camera = useThree((s) => s.camera)
+  const width = useThree((s) => s.size.width)
+  const height = useThree((s) => s.size.height)
+  useLayoutEffect(() => {
+    camera.fov = fovForAspect(width / height)
+    camera.updateProjectionMatrix()
+  }, [camera, width, height])
+  return null
+}
+
 export default function Game() {
   useMobileViewport()
   useEffect(() => { initAnalytics(); initProgression(); initRunSave(useGameStore) }, [])
@@ -104,6 +117,9 @@ export default function Game() {
   const mapId = useGameStore((s) => s.mapId)
   // The Director: while directing / between turns / over, this world is frozen and covered; the 3D loop stops.
   const dirFrozen = useGameStore((s) => s.director?.active && s.director.role !== 'defender')
+  // Upright phone during a run: the 3D view is the top of the screen, the control pad the bottom (mobileLayout.js).
+  const pad = usePadLayout()
+  const PadPanel = pad ? padPanel() : null   // the pad's own lazy chunk (usePadLayout loads it); not part of the scene's Suspense
   const isPlaying = phase === 'playing'
   const isActive = phase === 'playing' || phase === 'intermission'
   const inGame = phase === 'playing' || phase === 'wave_clear' || phase === 'intermission'
@@ -129,6 +145,10 @@ export default function Game() {
 
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, width: 'var(--app-width, 100vw)', height: 'var(--app-height, 100dvh)', background: '#000', overflow: 'hidden' }}>
+      {/* The view: the whole screen, or the area above the control pad. The Canvas always lives here (never
+          remounted), so R3F just sees a resize; the HUD is positioned against this box, so everything the
+          HUD centres (crosshair, prompts, banners) centres on the picture. */}
+      <div data-view style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: pad ? 'auto' : 0, height: pad ? pad.viewH : undefined, overflow: 'hidden' }}>
       <SceneErrorBoundary>
       <Canvas
         shadows
@@ -176,6 +196,7 @@ export default function Game() {
         <PowerUps />
         <NetManager />
         <ForceRenderOnShopOpen />
+        <CameraFov />
         {LOFI_ON && <LofiPass exposure={LOFI_EXPOSURE[mapId] ?? 1.5} />}
         <FrameGovernor />
         {(PERF_ON || BENCH_ON) && <PerfOverlay />}
@@ -185,6 +206,8 @@ export default function Game() {
       </SceneErrorBoundary>
 
       {isActive && !dirFrozen && <HUD />}
+      </div>
+      {PadPanel && <PadPanel pad={pad} />}
       <VoiceChat />
       {!dirFrozen && <MobileControls />}
       {!dirFrozen && <Shop />}
@@ -192,7 +215,6 @@ export default function Game() {
       <ProgressToasts />
       <PauseLayer />
       <VersusMount />
-      <RotateGate />
     </div>
   )
 }

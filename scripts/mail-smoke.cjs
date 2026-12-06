@@ -158,6 +158,31 @@ const setMeter = (p, v) => G(p, (v) => { const s = window.__game.getState(); win
   await host.waitForTimeout(300)
   ok((await host.getByTestId('mail-toast').textContent()) === 'Sent: Horde', 'phone toast: ' + (await host.getByTestId('mail-toast').textContent().catch(() => '')))
   ok((await mail(host)).meter === 8 && await host.locator('[data-mail-list]').count() === 0, 'meter 20-12 = 8, list closed')
+
+  // Same phone held upright (390 x 844): MAIL and every other button clear the narrower stick zone and each other,
+  // and the list stands above the cluster, on screen, over no button
+  await host.setViewportSize({ width: 390, height: 844 })
+  await host.waitForTimeout(500)
+  await setMeter(host, 20)
+  const pb = await G(host, () => Object.fromEntries([...document.querySelectorAll('[data-btn]')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.btn, { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }] })))
+  const stickR = await G(host, () => document.querySelector('[data-stick-zone]').getBoundingClientRect().right)
+  console.log('portrait buttons', JSON.stringify(pb), 'stick right', stickR)
+  ok(pb.mail && pb.mail.w >= 48 && pb.mail.h >= 48, 'portrait: MAIL button is 48 px')
+  let pGap = 1e9
+  const pIds = Object.keys(pb)
+  for (let i = 0; i < pIds.length; i++) for (let j = i + 1; j < pIds.length; j++) pGap = Math.min(pGap, Math.hypot(pb[pIds[i]].x - pb[pIds[j]].x, pb[pIds[i]].y - pb[pIds[j]].y) - pb[pIds[i]].w / 2 - pb[pIds[j]].w / 2)
+  ok(pGap >= 8, 'portrait: every button clears every other (gap ' + pGap.toFixed(1) + ' px)')
+  ok(pIds.every((id) => pb[id].x - pb[id].w / 2 >= stickR + 8 && pb[id].x + pb[id].w / 2 <= 390 && pb[id].y + pb[id].h / 2 <= 844), 'portrait: every button outside the stick zone (>= 8 px) and on screen')
+  await host.screenshot({ path: OUT + 'mail-phone-portrait.png' })
+  await host.touchscreen.tap(pb.mail.x, pb.mail.y)
+  await host.waitForSelector('[data-mail-list]', { timeout: 3000 })
+  const pItems = await G(host, () => [...document.querySelectorAll('[data-mail-item]')].map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height } }))
+  ok(pItems.length === 5 && pItems.every((i) => i.h >= 48 && i.top >= 0 && i.bottom <= 844 && i.left >= stickR && i.right <= 390), 'portrait list: 5 items, 48 px, on screen, right of the stick zone')
+  const pOverlap = pItems.some((i) => Object.values(pb).some((bx) => Math.abs(bx.x - (i.left + i.right) / 2) < (bx.w + (i.right - i.left)) / 2 && Math.abs(bx.y - (i.top + i.bottom) / 2) < (bx.h + (i.bottom - i.top)) / 2))
+  ok(!pOverlap, 'portrait list overlaps no button')
+  await host.screenshot({ path: OUT + 'mail-phone-portrait-list.png' })
+  await host.touchscreen.tap(pb.mail.x, pb.mail.y)   // close it again; the horde check below is for the landscape send
+  await host.setViewportSize({ width: 844, height: 390 })
   const look = await G(host, () => 1)
   await guest.waitForFunction(() => window.__game.getState().zombies.concat(window.__game.getState().pendingSpawns).filter((z) => z.mail).length === 8, null, { timeout: 45000 })
   ok((await mailed(guest)).every(([, t]) => t === 'runner'), 'horde = 8 runners on the rival')
