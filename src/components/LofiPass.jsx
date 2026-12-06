@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { modFx } from '../modifiers'
 import { getBrightness, onBrightness } from '../brightness'
+import { lofiSize } from '../lofiSize'
 
 // Lo-fi horror final pass. The whole scene (world + viewmodel, which Gun/Knife render
 // themselves at useFrame priority 1) is drawn into a small linear render target, then
@@ -93,6 +94,7 @@ void main() {
 // Internal height currently in use. FrameGovernor lowers it under load (400 -> 340 -> 288);
 // only the render-target size changes, the look stays the same chunky pixels.
 let _height = LOFI_HEIGHT
+const _size = { w: 2, h: 2 }   // reused every frame: lofiSize writes into it
 export function setLofiHeight(h) { _height = h }
 export function getLofiTargetHeight() { return _api ? _api.rt.height : 0 }   // actual RT height (?perf overlay)
 
@@ -173,8 +175,7 @@ export default function LofiPass({ exposure = 1 }) {
 
   // Before Gun/Knife (priority 1): size + bind the target so their gl.render calls land in it.
   useFrame(({ gl: r, size, clock }) => {
-    const h = Math.min(_height, Math.max(2, Math.round(size.height)))
-    const w = Math.max(2, Math.round(h * size.width / size.height))
+    const { w, h } = lofiSize(_height, size.width, size.height, _size)
     const { rt, mat } = api
     if (rt.width !== w || rt.height !== h) {
       rt.setSize(w, h)

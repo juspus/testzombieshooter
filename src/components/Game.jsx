@@ -29,12 +29,12 @@ import FrameGovernor from './FrameGovernor'
 import VoiceChat from './VoiceChat'
 import useMobileViewport from '../useMobileViewport'
 import { getInitialMapId } from '../maps'
+import { fovForAspect } from '../cameraFov'
 import { initAnalytics } from '../analytics'
 import { initProgression } from '../progressTracker'
 import { initRunSave } from '../runSave'
 import ProgressToasts from './ProgressToasts'
 import PauseLayer from './PauseMenu'
-import RotateGate from './RotateGate'
 import { installWakeLock } from '../wakeLock'
 import { handleContextLost, handleContextRestored } from '../pause'
 import PerfOverlay, { PERF_ON, BENCH_ON } from './PerfOverlay'
@@ -94,6 +94,18 @@ function ForceRenderOnShopOpen() {
       console.log('[ForceRender] gl.render done at', performance.now().toFixed(1))
     }
   }, [shopOpen, gl, scene, camera])
+  return null
+}
+
+// Wider vertical FOV on tall screens (cameraFov.js). Resize-driven only: never in a frame loop.
+function CameraFov() {
+  const camera = useThree((s) => s.camera)
+  const width = useThree((s) => s.size.width)
+  const height = useThree((s) => s.size.height)
+  useLayoutEffect(() => {
+    camera.fov = fovForAspect(width / height)
+    camera.updateProjectionMatrix()
+  }, [camera, width, height])
   return null
 }
 
@@ -176,6 +188,7 @@ export default function Game() {
         <PowerUps />
         <NetManager />
         <ForceRenderOnShopOpen />
+        <CameraFov />
         {LOFI_ON && <LofiPass exposure={LOFI_EXPOSURE[mapId] ?? 1.5} />}
         <FrameGovernor />
         {(PERF_ON || BENCH_ON) && <PerfOverlay />}
@@ -192,7 +205,6 @@ export default function Game() {
       <ProgressToasts />
       <PauseLayer />
       <VersusMount />
-      <RotateGate />
     </div>
   )
 }

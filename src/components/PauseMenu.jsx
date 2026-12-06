@@ -48,8 +48,7 @@ export default function PauseLayer() {
     return installLifecycle()
   }, [])
 
-  const portrait = typeof window !== 'undefined' && window.innerHeight > window.innerWidth
-  const showButton = touch && active && !menu && !shopOpen && !portrait && !glLost
+  const showButton = touch && active && !menu && !shopOpen && !glLost
 
   return (
     <>

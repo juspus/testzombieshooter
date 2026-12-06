@@ -115,7 +115,7 @@ src/
 
 - No emoji anywhere in the UI (short text labels, or `components/Icons.jsx`: Check, Star, Chevron, Lock). In-game text is terse; hints only in the first 3 waves (`hints.js`).
 - Use the `ui.jsx` kit for any new menu. Minimum touch target 44 px (`MIN_TAP`, `menuTouch.js`; in-wave buttons 48, FIRE 64). Minimum text 11 px on phones, 14 px for HUD numbers; wrap inline menu font sizes as `max(var(--ui-fs-min), ...)`. `@media (pointer: coarse)` in `ui.css` handles the kit's sizes.
-- Pause (`pause.js`, the store `paused` flag), touch controls, settings, wake lock, install hint, rotate gate and context-loss handling are described in `docs/systems.md` ("Mobile layer"). The Mystery Box runs on wall-clock time, so `pause.js` pushes `box.at` forward by the paused time.
+- Pause (`pause.js`, the store `paused` flag), touch controls, settings, wake lock, install hint, upright play (`cameraFov.js`, `lofiSize.js`) and context-loss handling are described in `docs/systems.md` ("Mobile layer"). The Mystery Box runs on wall-clock time, so `pause.js` pushes `box.at` forward by the paused time.
 
 ---
 
