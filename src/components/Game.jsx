@@ -28,6 +28,8 @@ import ModifierFx from './ModifierFx'
 import FrameGovernor from './FrameGovernor'
 import VoiceChat from './VoiceChat'
 import useMobileViewport from '../useMobileViewport'
+import usePadLayout from '../usePadLayout'
+import PadPanel from './PadPanel'
 import { getInitialMapId } from '../maps'
 import { fovForAspect } from '../cameraFov'
 import { initAnalytics } from '../analytics'
@@ -116,6 +118,8 @@ export default function Game() {
   const mapId = useGameStore((s) => s.mapId)
   // The Director: while directing / between turns / over, this world is frozen and covered; the 3D loop stops.
   const dirFrozen = useGameStore((s) => s.director?.active && s.director.role !== 'defender')
+  // Upright phone during a run: the 3D view is the top of the screen, the control pad the bottom (mobileLayout.js).
+  const pad = usePadLayout()
   const isPlaying = phase === 'playing'
   const isActive = phase === 'playing' || phase === 'intermission'
   const inGame = phase === 'playing' || phase === 'wave_clear' || phase === 'intermission'
@@ -141,6 +145,10 @@ export default function Game() {
 
   return (
     <div style={{ position: 'fixed', top: 0, left: 0, width: 'var(--app-width, 100vw)', height: 'var(--app-height, 100dvh)', background: '#000', overflow: 'hidden' }}>
+      {/* The view: the whole screen, or the area above the control pad. The Canvas always lives here (never
+          remounted), so R3F just sees a resize; the HUD is positioned against this box, so everything the
+          HUD centres (crosshair, prompts, banners) centres on the picture. */}
+      <div data-view style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: pad ? 'auto' : 0, height: pad ? pad.viewH : undefined, overflow: 'hidden' }}>
       <SceneErrorBoundary>
       <Canvas
         shadows
@@ -198,6 +206,8 @@ export default function Game() {
       </SceneErrorBoundary>
 
       {isActive && !dirFrozen && <HUD />}
+      </div>
+      {pad && <PadPanel pad={pad} />}
       <VoiceChat />
       {!dirFrozen && <MobileControls />}
       {!dirFrozen && <Shop />}

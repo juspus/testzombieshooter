@@ -1,16 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { HIT_PAD, MIN_GAP, MAIL_LIST_H, clusterLayout, layoutRects, portraitClusterTop, portraitMailList, stickZoneEdge, PORTRAIT_AWAY_TOP, PORTRAIT_TOAST_TOP, portraitBadgeTop } from '../mobileLayout'
+import {
+  HIT_PAD, MIN_GAP, MAIL_LIST_H, PAD_STRIP_H, PAD_EDGE, PAD_MIN, PAD_MAX, clusterLayout, layoutRects, padActive, padHeight, padLayout, stickZoneEdge,
+  PORTRAIT_AWAY_TOP, PORTRAIT_TOAST_TOP, portraitBadgeTop, PORTRAIT_RIVAL_TOP,
+} from '../mobileLayout'
 
-const SIZES = [[360, 740], [390, 844], [430, 932]]
+const SIZES = [[360, 740], [390, 844], [430, 932], [375, 667]]
 const SCALES = [1, 1.2]
 const INSETS = [undefined, { l: 0, r: 0, t: 47, b: 34 }, { l: 12, r: 12, t: 20, b: 20 }]
 
-function* cases(portrait, sizes) {
+function* cases(sizes) {
   for (const [w, h] of sizes) for (const k of SCALES) for (const leftHanded of [false, true]) for (const insets of INSETS) {
-    yield { w, h, k, leftHanded, insets, portrait }
+    yield { w, h, k, leftHanded, insets }
   }
 }
 const label = (c) => `${c.w}x${c.h} k=${c.k}${c.leftHanded ? ' left' : ''}${c.insets ? ` inset ${c.insets.t}/${c.insets.b}/${c.insets.l}` : ''}`
+const px = (v) => Number(/\+ (\d+)px/.exec(v)[1])
 
 describe('landscape cluster is unchanged', () => {
   it('keeps the original anchor and offsets', () => {
@@ -22,69 +26,100 @@ describe('landscape cluster is unchanged', () => {
     })
   })
   it('stick zone is 40% of the width', () => {
-    expect(stickZoneEdge(844, false, 0)).toBeCloseTo(337.6)
-    expect(stickZoneEdge(844, false, 44)).toBeCloseTo(381.6)
+    expect(stickZoneEdge(844, 0)).toBeCloseTo(337.6)
+    expect(stickZoneEdge(844, 44)).toBeCloseTo(381.6)
+  })
+  it('layoutRects keeps the buttons on screen, clear of the stick zone', () => {
+    for (const [w, h] of [[844, 390], [932, 430]]) for (const leftHanded of [false, true]) {
+      const { buttons, stick, screen } = layoutRects({ w, h, leftHanded, insets: { l: 44, r: 44, t: 0, b: 21 } })
+      for (const [id, b] of Object.entries(buttons)) {
+        expect(b.cx - b.r, id).toBeGreaterThanOrEqual(screen.x0)
+        expect(b.cx + b.r, id).toBeLessThanOrEqual(screen.x1)
+        expect(b.cy + b.r, id).toBeLessThanOrEqual(screen.y1)
+        if (id !== 'mail') expect(leftHanded ? stick.x0 - (b.cx + b.r) : b.cx - b.r - stick.x1, id).toBeGreaterThanOrEqual(0)
+      }
+    }
   })
 })
 
-describe('portrait cluster', () => {
-  it('stays fully outside the stick zone with a clear gap', () => {
-    for (const c of cases(true, SIZES)) {
-      const { buttons, stick } = layoutRects(c)
-      for (const [id, b] of Object.entries(buttons)) {
-        const gap = c.leftHanded ? stick.x0 - (b.cx + b.r) : b.cx - b.r - stick.x1
-        expect(gap, `${id} @ ${label(c)}`).toBeGreaterThanOrEqual(MIN_GAP)
+describe('when the pad shows', () => {
+  const base = { touch: true, portrait: true, phase: 'playing', shopOpen: false, frozen: false }
+  it('upright touch during a live run (and the shop over it)', () => {
+    for (const phase of ['playing', 'intermission', 'wave_clear']) expect(padActive({ ...base, phase })).toBe(true)
+    expect(padActive({ ...base, phase: 'intermission', shopOpen: true })).toBe(true)
+    expect(padActive({ ...base, phase: 'dead', shopOpen: true })).toBe(true)
+  })
+  it('never in menus, landscape, on desktop, or under the Director', () => {
+    for (const phase of ['start', 'dead', 'lobby']) expect(padActive({ ...base, phase })).toBe(false)
+    expect(padActive({ ...base, portrait: false })).toBe(false)
+    expect(padActive({ ...base, touch: false })).toBe(false)
+    expect(padActive({ ...base, frozen: true })).toBe(false)
+  })
+})
+
+describe('pad split', () => {
+  it('is about 38% of the screen, clamped to 280..360', () => {
+    expect(padHeight(844)).toBe(321)
+    expect(padHeight(740)).toBe(281)
+    expect(padHeight(667)).toBe(PAD_MIN)
+    expect(padHeight(932)).toBe(354)
+    expect(padHeight(1400)).toBe(PAD_MAX)
+    expect(padHeight(500)).toBe(PAD_MIN)
+  })
+  it('grows for large buttons so they still fit', () => {
+    expect(padHeight(740, 1.2)).toBeGreaterThan(PAD_MIN)
+  })
+  it('splits 390x844 into a ~520 px view and the pad, with the bottom inset added to the pad', () => {
+    const a = padLayout({ w: 390, h: 844 })
+    expect(a.padH).toBe(321)
+    expect(a.viewH).toBe(523)
+    expect(a.padTop).toBe(a.viewH)
+    const b = padLayout({ w: 390, h: 844, insets: { l: 0, r: 0, t: 47, b: 34 } })
+    expect(b.total).toBe(321 + 34)
+    expect(b.viewH + b.total).toBe(844)
+  })
+  it('keeps the view and the pad covering the screen exactly, the view never below 300 px', () => {
+    for (const c of cases(SIZES)) {
+      const p = padLayout(c)
+      expect(p.viewH + p.total, label(c)).toBe(c.h)
+      expect(p.viewH, label(c)).toBeGreaterThanOrEqual(300)
+    }
+  })
+})
+
+describe('pad controls', () => {
+  it('every button sits inside the pad, below the status strip, inside the safe insets', () => {
+    for (const c of cases(SIZES)) {
+      const p = padLayout(c)
+      const { l = 0, r = 0, b = 0 } = c.insets ?? {}
+      for (const [id, bt] of Object.entries(p.buttons)) {
+        const at = `${id} @ ${label(c)}`
+        expect(bt.cy - bt.r, at).toBeGreaterThanOrEqual(p.padTop + PAD_STRIP_H)
+        expect(bt.cy + bt.r, at).toBeLessThanOrEqual(c.h - b)
+        expect(bt.cx - bt.r, at).toBeGreaterThanOrEqual(l)
+        expect(bt.cx + bt.r, at).toBeLessThanOrEqual(c.w - r)
       }
     }
   })
 
-  it('keeps a clear gap between every pair of buttons (hit rings never overlap)', () => {
-    for (const c of cases(true, SIZES)) {
-      const ids = Object.keys(layoutRects(c).buttons)
-      const { buttons } = layoutRects(c)
+  it('keeps a clear gap between every pair of buttons and the screen edge', () => {
+    for (const c of cases(SIZES)) {
+      const { buttons } = padLayout(c)
+      const ids = Object.keys(buttons)
       for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
         const a = buttons[ids[i]], b = buttons[ids[j]]
-        const gap = Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.r - b.r
-        expect(gap, `${ids[i]}-${ids[j]} @ ${label(c)}`).toBeGreaterThanOrEqual(MIN_GAP)
+        expect(Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.r - b.r, `${ids[i]}-${ids[j]} @ ${label(c)}`).toBeGreaterThanOrEqual(MIN_GAP - 1e-9)
       }
+      const fire = buttons.fire
+      const { l = 0, r = 0, b = 0 } = c.insets ?? {}
+      expect(c.leftHanded ? fire.cx - fire.r - l : c.w - r - (fire.cx + fire.r), label(c)).toBeGreaterThanOrEqual(PAD_EDGE - 1e-9)
+      expect(c.h - b - (fire.cy + fire.r), label(c)).toBeGreaterThanOrEqual(PAD_EDGE - 1e-9)
     }
-  })
-
-  it('stays on screen inside the safe-area insets', () => {
-    for (const c of cases(true, SIZES)) {
-      const { buttons, screen } = layoutRects(c)
-      for (const [id, b] of Object.entries(buttons)) {
-        const at = `${id} @ ${label(c)}`
-        expect(b.cx - b.r, at).toBeGreaterThanOrEqual(screen.x0)
-        expect(b.cx + b.r, at).toBeLessThanOrEqual(screen.x1)
-        expect(b.cy - b.r, at).toBeGreaterThanOrEqual(screen.y0)
-        expect(b.cy + b.r, at).toBeLessThanOrEqual(screen.y1)
-      }
-    }
-  })
-
-  it('sits below the stick zone top so no button is in the HUD rows', () => {
-    for (const c of cases(true, SIZES)) {
-      const { buttons, stick } = layoutRects(c)
-      for (const [id, b] of Object.entries(buttons)) expect(b.cy - b.r, `${id} @ ${label(c)}`).toBeGreaterThan(stick.y0)
-    }
-  })
-
-  it('narrows the stick zone to 150 px on wide phones and keeps 40% on narrow ones', () => {
-    expect(stickZoneEdge(360, true)).toBeCloseTo(144)
-    expect(stickZoneEdge(390, true)).toBe(150)
-    expect(stickZoneEdge(430, true)).toBe(150)
-    expect(stickZoneEdge(390, true, 10)).toBe(160)
-  })
-
-  it('leaves a usable look zone on the buttons side', () => {
-    for (const [w] of SIZES) expect(w - stickZoneEdge(w, true)).toBeGreaterThanOrEqual(w * 0.6)
   })
 
   it('hit rings of neighbours never reach a different button centre (nearest edge wins)', () => {
-    for (const c of cases(true, SIZES)) {
-      const { buttons } = layoutRects(c)
-      const list = Object.entries(buttons)
+    for (const c of cases(SIZES)) {
+      const list = Object.entries(padLayout(c).buttons)
       for (const [ia, a] of list) for (const [ib, b] of list) {
         if (ia === ib) continue
         expect(Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.r - HIT_PAD, `${ia}->${ib} @ ${label(c)}`).toBeGreaterThan(0)
@@ -92,46 +127,60 @@ describe('portrait cluster', () => {
     }
   })
 
-  it('the Zombie Mail list stands above the cluster, on screen and clear of every button', () => {
-    for (const c of cases(true, SIZES)) {
-      const { buttons, anchor, stick, screen } = layoutRects(c)
-      const m = portraitMailList(c.k)
-      const w = m.width
-      // `side` px from the anchor toward the stick; negative = out toward the screen edge
-      const edge = c.leftHanded ? anchor.x + m.side : anchor.x - m.side   // the list's screen-edge side
-      const x0 = c.leftHanded ? edge : edge - w
-      const x1 = x0 + w
-      const y1 = anchor.y - m.bottom
-      const y0 = y1 - MAIL_LIST_H
+  it('the stick zone is the pad half away from the buttons and clear of them', () => {
+    for (const c of cases(SIZES)) {
+      const { stick, buttons, padTop } = padLayout(c)
       const at = label(c)
-      expect(x0, at).toBeGreaterThanOrEqual(screen.x0)
-      expect(x1, at).toBeLessThanOrEqual(screen.x1)
-      expect(y0, at).toBeGreaterThan(0)
-      if (!c.leftHanded) expect(x0, `${at} vs stick`).toBeGreaterThanOrEqual(stick.x1)
-      else expect(x1, `${at} vs stick`).toBeLessThanOrEqual(stick.x0)
+      expect(stick.y0, at).toBe(padTop)
+      expect(stick.y1, at).toBe(c.h)
+      expect(stick.x1 - stick.x0, at).toBeGreaterThan(c.w * 0.4)
       for (const [id, b] of Object.entries(buttons)) {
-        const nearX = Math.max(x0 - b.cx, 0, b.cx - x1)
-        const nearY = Math.max(y0 - b.cy, 0, b.cy - y1)
-        expect(Math.hypot(nearX, nearY) - b.r, `${id} @ ${at}`).toBeGreaterThanOrEqual(MIN_GAP)
+        const gap = c.leftHanded ? stick.x0 - (b.cx + b.r) : b.cx - b.r - stick.x1
+        expect(gap, `${id} @ ${at}`).toBeGreaterThanOrEqual(MIN_GAP - 1e-9)
       }
+      expect(c.leftHanded ? stick.x1 : stick.x0, at).toBe(c.leftHanded ? c.w : 0)
     }
   })
 
-  it('portraitClusterTop clears the highest button', () => {
-    for (const k of SCALES) {
-      const { buttons, anchor } = layoutRects({ w: 390, h: 844, k, portrait: true })
-      const topNoMail = Math.max(...Object.entries(buttons).filter(([id]) => id !== 'mail').map(([, b]) => 844 - (b.cy - b.r)))
-      expect(portraitClusterTop(k, false)).toBeGreaterThanOrEqual(topNoMail - 0.001)
-      expect(portraitClusterTop(k, true)).toBeGreaterThan(portraitClusterTop(k, false))
-      expect(anchor.y).toBeLessThan(844)
+  it('the resting stick hint sits inside the stick zone, below the strip', () => {
+    for (const c of cases(SIZES)) {
+      const { hint, stick, padTop } = padLayout(c)
+      expect(hint.cx - hint.r, label(c)).toBeGreaterThanOrEqual(stick.x0)
+      expect(hint.cx + hint.r, label(c)).toBeLessThanOrEqual(stick.x1)
+      expect(hint.cy - hint.r, label(c)).toBeGreaterThanOrEqual(padTop + PAD_STRIP_H)
+    }
+  })
+
+  it('left-handed mirrors the right-handed layout', () => {
+    const a = padLayout({ w: 390, h: 844 })
+    const b = padLayout({ w: 390, h: 844, leftHanded: true })
+    for (const id of Object.keys(a.buttons)) {
+      expect(b.buttons[id].cx).toBeCloseTo(390 - a.buttons[id].cx)
+      expect(b.buttons[id].cy).toBeCloseTo(a.buttons[id].cy)
+    }
+  })
+
+  it('the Zombie Mail list stands on the pad over the view and below the top rows (phones from 740 px tall)', () => {
+    for (const c of cases(SIZES.filter(([, h]) => h >= 740))) {
+      const p = padLayout(c)
+      const m = p.mailList
+      const { l = 0, r = 0 } = c.insets ?? {}
+      expect(m.x0, label(c)).toBeGreaterThanOrEqual(l)
+      expect(m.x1, label(c)).toBeLessThanOrEqual(c.w - r)
+      expect(m.y1 - m.y0, label(c)).toBe(MAIL_LIST_H)
+      expect(m.y1, label(c)).toBeLessThanOrEqual(p.padTop)
+      expect(m.y0, label(c)).toBeGreaterThan(60)
     }
   })
 })
 
-describe('portrait HUD rows', () => {
+describe('portrait HUD rows (3D view)', () => {
   it('PARTNER AWAY sits under the badge row and above the toasts', () => {
-    const px = (v) => Number(/\+ (\d+)px/.exec(v)[1])
     expect(px(PORTRAIT_AWAY_TOP)).toBeGreaterThanOrEqual(px(portraitBadgeTop(false)) + 22)
     expect(px(PORTRAIT_AWAY_TOP) + 22).toBeLessThanOrEqual(px(PORTRAIT_TOAST_TOP))
+  })
+  it('versus: the badge sits under the rival strip', () => {
+    expect(px(portraitBadgeTop(true))).toBeGreaterThanOrEqual(px(PORTRAIT_RIVAL_TOP) + 32)
+    expect(px(portraitBadgeTop(true)) + 22).toBeLessThanOrEqual(px(PORTRAIT_TOAST_TOP))
   })
 })

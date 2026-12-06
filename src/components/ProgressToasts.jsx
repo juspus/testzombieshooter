@@ -60,7 +60,7 @@ const WRAP = {
 
 const styles = {
   wrap: WRAP,
-  // Upright phone: the HUD's second row and the modifier badge sit where the toasts go in landscape.
+  // Upright phone: the HUD's stat row and the modifier badge sit where the toasts go in landscape.
   wrapPortrait: { ...WRAP, top: PORTRAIT_TOAST_TOP },
   toast: {
     display: 'flex',

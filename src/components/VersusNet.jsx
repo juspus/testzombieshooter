@@ -113,7 +113,7 @@ function RivalStrip() {
   const rival = useGameStore((s) => s.versus.opponent)
   const { touch, portrait } = useMenuEnv()
   if (!show) return null
-  // Upright phone: row 1 holds the pause button and health, row 2 the stat bar, so the strip is row 3, centred
+  // Upright phone: row 1 holds the pause button and the stat bar (health is on the pad), so the strip is row 2, centred
   const place = touch && portrait
     ? { top: PORTRAIT_RIVAL_TOP, left: '50%', transform: 'translateX(-50%)' }
     : { top: 'max(6px, env(safe-area-inset-top))', right: 'max(8px, env(safe-area-inset-right))' }

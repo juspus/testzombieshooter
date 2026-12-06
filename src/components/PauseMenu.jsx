@@ -261,7 +261,7 @@ const S = {
     zIndex: 8, pointerEvents: 'none', fontFamily: FONT, fontSize: 11, letterSpacing: 3, color: '#ffb347',
     background: 'rgba(0,0,0,0.55)', padding: '3px 10px', borderRadius: 3,
   },
-  // Upright phone: the HUD's stat row (and the modifier badge above this line) own the top, so it sits below them
+  // Upright phone: the HUD's stat row (and the modifier badge above this line) own the top of the 3D view, so it sits below them
   awayPortrait: { top: PORTRAIT_AWAY_TOP },
   away2: { fontFamily: FONT, fontSize: 14, letterSpacing: 2, color: '#ffb347' },
   roomLine: { fontFamily: FONT, fontSize: 12, letterSpacing: 2, color: '#88cc44', textAlign: 'center', maxWidth: '80vw' },
