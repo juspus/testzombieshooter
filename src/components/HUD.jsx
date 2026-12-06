@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { MODIFIERS } from '../modifiers'
 import { useGameStore, CLIP_SIZE, AK_CLIP, DEAGLE_CLIP, SHOTGUN_CLIP, PLANK_COST, STRONG_PLANK_COST, CALIBER_LABELS, HELMET_DEFS } from '../store'
 import { CROSSHAIR_HEX } from '../cosmetics'
@@ -11,6 +11,9 @@ import GrenadeHud from './GrenadeHud'
 import { hintsActive, noteWaveStarted } from '../hints'
 import { loadDuelUi } from '../versusChunks'
 import CoopFx from './CoopFx'   // W5 co-op down / revive
+import { useSettings } from '../settings'
+import { getIsPortrait } from '../menuTouch'
+import { portraitClusterTop, portraitBadgeTop, PORTRAIT_STAT_TOP } from '../mobileLayout'
 
 // Seed Duel's rival stat: own chunk, mounted only in a duel run.
 const DuelHudStat = lazy(() => loadDuelUi().then((m) => ({ default: m.DuelHudStat })))
@@ -155,6 +158,10 @@ function getIsMobileHud() {
 
 export default function HUD() {
   const [isMobile, setIsMobile] = useState(getIsMobileHud)
+  const [portrait, setPortrait] = useState(getIsPortrait)
+  const buttonSize = useSettings((s) => s.buttonSize)
+  const leftHanded = useSettings((s) => s.leftHanded)
+  const versusRun = useGameStore((s) => s.runMode === 'versus')   // room for the MAIL button row
   const [showHints, setShowHints] = useState(hintsActive)
   const phase = useGameStore((s) => s.phase)
   const wave = useGameStore((s) => s.wave)
@@ -192,12 +199,25 @@ export default function HUD() {
   const activeCost = strongPlanksMode ? STRONG_PLANK_COST : PLANK_COST
   const upgradeCost = STRONG_PLANK_COST * nearPlankCount
   const canAfford = canUpgrade ? money >= upgradeCost : money >= activeCost
-  const topBarStyle = isMobile ? { ...styles.topBar, ...styles.mobileTopBar } : styles.topBar
+  // Upright phone: row 1 is the pause button + health (+ mic), row 2 the stat bar, ammo above the cluster.
+  const portraitHud = isMobile && portrait
+  const topBarStyle = isMobile ? { ...styles.topBar, ...styles.mobileTopBar, ...(portraitHud ? styles.portraitTopBar : null) } : styles.topBar
   const statStyle = isMobile ? { ...styles.stat, ...styles.mobileStat } : styles.stat
   const labelStyle = isMobile ? { ...styles.label, ...styles.mobileLabel } : styles.label
   const valueStyle = isMobile ? { ...styles.value, ...styles.mobileValue } : styles.value
   const showTopBar = !(isMobile && phase === 'intermission')
-  const ammoBoxStyle = isMobile ? { ...styles.ammoBox, ...styles.mobileAmmoBox } : styles.ammoBox
+  const portraitAmmoStyle = useMemo(() => {
+    const k = buttonSize === 'large' ? 1.2 : 1
+    const inset = leftHanded ? 'max(0px, env(safe-area-inset-left))' : 'max(0px, env(safe-area-inset-right))'
+    return {
+      left: leftHanded ? `max(12px, ${inset})` : 'auto',
+      right: leftHanded ? 'auto' : `max(12px, ${inset})`,
+      transform: 'none',
+      bottom: `calc(max(0px, env(safe-area-inset-bottom)) + ${Math.round(portraitClusterTop(k, versusRun) + 10)}px)`,
+      alignItems: leftHanded ? 'flex-start' : 'flex-end',
+    }
+  }, [buttonSize, leftHanded, versusRun])
+  const ammoBoxStyle = isMobile ? { ...styles.ammoBox, ...styles.mobileAmmoBox, ...(portraitHud ? portraitAmmoStyle : null) } : styles.ammoBox
   const weaponLabelStyle = isMobile ? { ...styles.weaponLabel, ...styles.mobileWeaponLabel } : styles.weaponLabel
   const ammoCountStyle = isMobile ? { ...styles.ammoCount, ...styles.mobileAmmoCount } : styles.ammoCount
   const reloadHintStyle = isMobile ? { ...styles.reloadHint, ...styles.mobileReloadHint } : styles.reloadHint
@@ -216,7 +236,7 @@ export default function HUD() {
   }, [phase, wave])
 
   useEffect(() => {
-    const update = () => setIsMobile(getIsMobileHud())
+    const update = () => { setIsMobile(getIsMobileHud()); setPortrait(getIsPortrait()) }
     const media = window.matchMedia?.('(hover: none) and (pointer: coarse)')
     update()
     window.addEventListener('resize', update)
@@ -264,7 +284,7 @@ export default function HUD() {
             <span style={{ ...valueStyle, color: canAfford ? '#ffe066' : '#ff6644' }}>
               €{money.toFixed(2)}
             </span>
-            <MoneyGain side={isMobile} />
+            <MoneyGain side={isMobile && !portrait} />
           </div>
         </div>
       )}
@@ -272,7 +292,7 @@ export default function HUD() {
       {/* Wave 3: active wave modifier badge */}
       {phase === 'playing' && waveModifier && MODIFIERS[waveModifier] && (
         <div data-modifier-badge={waveModifier} style={{
-          position: 'absolute', top: isMobile ? 94 : 150, left: '50%', transform: 'translateX(-50%)',
+          position: 'absolute', top: portraitHud ? portraitBadgeTop(versusRun) : isMobile ? 94 : 150, left: '50%', transform: 'translateX(-50%)',
           padding: '2px 10px', borderRadius: 4, background: 'rgba(0,0,0,0.55)',
           border: `1px solid ${MODIFIERS[waveModifier].color}`, color: MODIFIERS[waveModifier].color,
           fontFamily: 'Courier New, monospace', fontSize: isMobile ? 11 : 13, letterSpacing: 3, fontWeight: 'bold',
@@ -474,6 +494,10 @@ const styles = {
     padding: '12px 40px',
     borderRadius: 8,
     border: '1px solid #333',
+  },
+  // Portrait: second row, under the pause button / health row (44 px tall, 6 px gap).
+  portraitTopBar: {
+    marginTop: PORTRAIT_STAT_TOP,
   },
   mobileTopBar: {
     gap: 8,

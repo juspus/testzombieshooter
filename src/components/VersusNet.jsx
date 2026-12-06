@@ -6,6 +6,8 @@ import { installRematch, resetRematch } from '../versusRematch'
 import { installMail } from '../mailRuntime'
 import { installDirector } from '../directorRuntime'
 import { Button } from './ui'
+import useMenuEnv from '../menuTouch'
+import { PORTRAIT_RIVAL_TOP } from '../mobileLayout'
 import { RematchButton, RESULT_TITLES, reasonText } from './VersusResult'
 
 const FONT = 'Courier New, monospace'
@@ -109,14 +111,19 @@ export default function VersusNet() {
 function RivalStrip() {
   const show = useGameStore((s) => s.versus.active && s.versus.mode !== 'director' && s.runMode === 'versus' && (s.phase === 'playing' || s.phase === 'intermission' || s.phase === 'wave_clear'))
   const rival = useGameStore((s) => s.versus.opponent)
+  const { touch, portrait } = useMenuEnv()
   if (!show) return null
+  // Upright phone: row 1 holds the pause button and health, row 2 the stat bar, so the strip is row 3, centred
+  const place = touch && portrait
+    ? { top: PORTRAIT_RIVAL_TOP, left: '50%', transform: 'translateX(-50%)' }
+    : { top: 'max(6px, env(safe-area-inset-top))', right: 'max(8px, env(safe-area-inset-right))' }
   const out = !!rival && !rival.alive
   const pct = rival && rival.maxHp > 0 ? Math.max(0, Math.min(1, rival.hp / rival.maxHp)) : 1
   const color = out ? '#ff3300' : pct <= 0.25 ? '#ff3300' : pct <= 0.5 ? '#ffaa00' : '#00ff88'
   return (
     <div data-testid="rival-strip" style={{
       position: 'absolute', zIndex: 7, pointerEvents: 'none',
-      top: 'max(6px, env(safe-area-inset-top))', right: 'max(8px, env(safe-area-inset-right))',
+      ...place,
       display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 8px', boxSizing: 'border-box',
       background: 'rgba(0,0,0,0.55)', border: '1px solid #333', borderRadius: 6,
       fontFamily: FONT, fontSize: 14, color: '#ddd', whiteSpace: 'nowrap',

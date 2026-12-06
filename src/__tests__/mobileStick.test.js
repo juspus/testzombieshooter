@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { stickVector, STICK_RADIUS, STICK_DEADZONE } from '../mobileInput'
+import { stickZoneWidth } from '../components/MobileControls'
 
 describe('floating stick vector', () => {
   it('is zero at the centre and inside the dead zone', () => {
@@ -27,5 +28,16 @@ describe('floating stick vector', () => {
       expect(m).toBeGreaterThanOrEqual(prev)
       prev = m
     }
+  })
+})
+
+describe('stick zone width (CSS)', () => {
+  it('landscape is 40% plus the stick-side inset, mirrored when left-handed', () => {
+    expect(stickZoneWidth(false)).toBe('calc(40% + max(0px, env(safe-area-inset-left)))')
+    expect(stickZoneWidth(true)).toBe('calc(40% + max(0px, env(safe-area-inset-right)))')
+  })
+  it('portrait caps the zone at 150 px so the cluster keeps its room', () => {
+    expect(stickZoneWidth(false, true)).toBe('calc(min(40%, 150px) + max(0px, env(safe-area-inset-left)))')
+    expect(stickZoneWidth(true, true)).toBe('calc(min(40%, 150px) + max(0px, env(safe-area-inset-right)))')
   })
 })
