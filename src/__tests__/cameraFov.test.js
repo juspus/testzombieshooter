@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fovForAspect, viewmodelParams, BASE_FOV, PORTRAIT_MAX_FOV, VM_BASE_FOV, VM_MAX_FOV } from '../cameraFov'
+import { fovForAspect, viewmodelParams, BASE_FOV, PORTRAIT_MAX_FOV, VM_BASE_FOV, VM_MAX_FOV, VM_PORTRAIT_SHRINK, VM_PORTRAIT_NUDGE_X, VM_PORTRAIT_NUDGE_Y } from '../cameraFov'
 import { lofiSize } from '../lofiSize'
 
 const hfov = (v, a) => 2 * Math.atan(Math.tan(v * Math.PI / 360) * a) * 180 / Math.PI
@@ -37,18 +37,29 @@ describe('viewmodelParams', () => {
     expect(o.fov).toBeCloseTo(60, 1); expect(o.sx).toBeCloseTo(1, 2); expect(o.sy).toBeCloseTo(1, 2)
     expect(viewmodelParams(0.3, {}).fov).toBe(VM_MAX_FOV)
   })
-  it('pulls offsets in as the screen gets taller (never grows) and keeps the gun in frame', () => {
-    let prevX = 1, prevY = 1
+  it('pulls the x offset and the model scale in as the screen gets taller (never grows), y never exceeds landscape', () => {
+    let prevX = 1, prevS = 1
     for (let a = 0.99; a > 0.3; a -= 0.03) {
       const o = viewmodelParams(a, {})
-      expect(o.sx).toBeLessThanOrEqual(prevX + 1e-9); expect(o.sy).toBeLessThanOrEqual(prevY + 1e-9)
-      prevX = o.sx; prevY = o.sy
+      expect(o.sx).toBeLessThanOrEqual(prevX + 1e-9); expect(o.ss).toBeLessThanOrEqual(prevS + 1e-9)
+      expect(o.sy).toBeLessThanOrEqual(1 + 1e-9)
+      prevX = o.sx; prevS = o.ss
     }
     // The widest gun offset (x 0.22 at z -0.28) stays inside the frustum upright.
     const a = 390 / 844
     const o = viewmodelParams(a, {})
     const ndcX = (0.22 * o.sx) / (0.28 * Math.tan(o.fov * Math.PI / 360) * a)
     expect(ndcX).toBeLessThan(0.85)
+  })
+  it('upright viewmodel is 80% of the plain fov match, nudged right and down; square is not shrunk', () => {
+    const a = 390 / 844
+    const o = viewmodelParams(a, {})
+    const base = Math.tan(VM_BASE_FOV * Math.PI / 360) / Math.tan(o.fov * Math.PI / 360)
+    expect(o.ss).toBeCloseTo(base * VM_PORTRAIT_SHRINK, 6)
+    expect(o.sy).toBeCloseTo(base * (1 + VM_PORTRAIT_NUDGE_Y), 6)
+    expect(o.sx).toBeCloseTo(base * Math.sqrt(a) * (1 + VM_PORTRAIT_NUDGE_X), 6)
+    expect(viewmodelParams(0.999, {}).ss).toBeCloseTo(1, 2)
+    expect(viewmodelParams(0.2, {}).ss).toBeCloseTo(o.ss, 6)   // taller than the reference phone: no further shrink
   })
 })
 

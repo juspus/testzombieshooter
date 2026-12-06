@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { HIT_PAD, MIN_GAP, MAIL_LIST_H, clusterLayout, layoutRects, portraitClusterTop, portraitMailList, stickZoneEdge } from '../mobileLayout'
+import { HIT_PAD, MIN_GAP, MAIL_LIST_H, clusterLayout, layoutRects, portraitClusterTop, portraitMailList, stickZoneEdge, PORTRAIT_AWAY_TOP, PORTRAIT_TOAST_TOP, portraitBadgeTop } from '../mobileLayout'
 
 const SIZES = [[360, 740], [390, 844], [430, 932]]
 const SCALES = [1, 1.2]
@@ -125,5 +125,13 @@ describe('portrait cluster', () => {
       expect(portraitClusterTop(k, true)).toBeGreaterThan(portraitClusterTop(k, false))
       expect(anchor.y).toBeLessThan(844)
     }
+  })
+})
+
+describe('portrait HUD rows', () => {
+  it('PARTNER AWAY sits under the badge row and above the toasts', () => {
+    const px = (v) => Number(/\+ (\d+)px/.exec(v)[1])
+    expect(px(PORTRAIT_AWAY_TOP)).toBeGreaterThanOrEqual(px(portraitBadgeTop(false)) + 22)
+    expect(px(PORTRAIT_AWAY_TOP) + 22).toBeLessThanOrEqual(px(PORTRAIT_TOAST_TOP))
   })
 })
