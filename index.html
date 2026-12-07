@@ -14,6 +14,8 @@
     <title>Cabin</title>
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      html, body, canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      [data-selectable] { user-select: text; -webkit-user-select: text; }
       html, body { width: 100%; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
       body { position: fixed; inset: 0; font-family: 'Courier New', monospace; touch-action: none; }
       #root { width: var(--app-width, 100vw); height: var(--app-height, 100dvh); overflow: hidden; }

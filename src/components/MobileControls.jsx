@@ -498,7 +498,7 @@ export default function MobileControls() {
   const fireRing = { boxShadow: `${WELL}, 0 0 16px rgba(180,40,20,0.35)` }
 
   return (
-    <div ref={rootRef} style={styles.root} {...touchGuards}>
+    <div ref={rootRef} data-touch-guard style={styles.root} {...touchGuards}>
       {/* Floating stick zone: the stick spawns where the thumb lands. Left ~40% of the screen
           (right in left-handed mode), below the top strip that holds the pause button and HUD. */}
       <div

@@ -32,6 +32,7 @@ function RoomCodeDisplay({ code }) {
     <div style={{ textAlign: 'center' }}>
       <div className="ui-section-label" style={{ justifyContent: 'center' }}>Room code</div>
       <div
+        data-selectable
         onClick={handleCopy}
         title="Click to copy"
         style={{

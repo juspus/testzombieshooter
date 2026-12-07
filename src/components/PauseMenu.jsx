@@ -137,6 +137,7 @@ export function SkipHoldButton({ progress, compact = false }) {
   const up = () => { lifecycleInput.skipHeld = false }
   return (
     <button
+      data-touch-guard
       style={compact ? { ...S.skip, ...S.skipCompact } : S.skip}
       onPointerDown={down}
       onPointerUp={up}

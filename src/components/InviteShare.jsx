@@ -28,7 +28,7 @@ export default function InviteShare({ code }) {
 
   return (
     <div data-testid="invite-share" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-      <div data-testid="invite-link" style={{
+      <div data-testid="invite-link" data-selectable style={{
         color: '#aaa', fontSize: 12, fontFamily: 'Courier New, monospace', wordBreak: 'break-all',
         textAlign: 'center', maxWidth: 'min(88vw, 360px)', userSelect: 'all',
       }}>{link}</div>
