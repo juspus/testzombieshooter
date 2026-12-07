@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGameStore } from '../store'
-import { mobileInput, mobileState, resetMobileInput, stickVector, STICK_RADIUS } from '../mobileInput'
+import { mobileInput, mobileState, resetMobileInput, stickVector, STICK_RADIUS, STICK_RADIUS_UPRIGHT } from '../mobileInput'
 import { useSettings, DEFAULT_BUTTON_OPACITY } from '../settings'
 import { usePauseUi } from '../pause'
 import { MAIL_ITEMS } from '../mail'
@@ -40,6 +40,7 @@ export default function MobileControls() {
   const nearDoorId = useGameStore((s) => s.nearDoorId)
   const [isMobile, setIsMobile] = useState(getIsMobile)
   const pad = usePadLayout()   // upright phone during a run: the control pad (else null)
+  const stickR = pad ? STICK_RADIUS_UPRIGHT : STICK_RADIUS   // handlers are re-created each render, so this is current
   const [stick, setStick] = useState({ on: false, cx: 0, cy: 0, x: 0, y: 0 })
   const buttonSize = useSettings((s) => s.buttonSize)
   const buttonOpacity = useSettings((s) => s.buttonOpacity)
@@ -191,7 +192,7 @@ export default function MobileControls() {
     if (movePointerRef.current !== e.pointerId) return
     e.preventDefault()
     const center = stickCenterRef.current
-    const v = stickVector(e.clientX - center.x, e.clientY - center.y)
+    const v = stickVector(e.clientX - center.x, e.clientY - center.y, stickR)
     mobileInput.moveX = v.x
     mobileInput.moveY = -v.y
     setStick((st) => ({ ...st, x: v.knobX, y: v.knobY }))
@@ -531,9 +532,9 @@ export default function MobileControls() {
       {stick.on && (
         <div
           data-stick-ring
-          style={{ ...styles.stickRing, left: stick.cx - STICK_RADIUS, top: stick.cy - STICK_RADIUS, width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, background: glassBg }}
+          style={{ ...styles.stickRing, left: stick.cx - stickR, top: stick.cy - stickR, width: stickR * 2, height: stickR * 2, background: glassBg }}
         >
-          <div style={{ ...styles.stickKnob, transform: `translate(${stick.x * STICK_RADIUS}px, ${stick.y * STICK_RADIUS}px)`, background: `rgba(220, 230, 240, ${alpha(0.46)})` }} />
+          <div style={{ ...styles.stickKnob, transform: `translate(${stick.x * stickR}px, ${stick.y * stickR}px)`, background: `rgba(220, 230, 240, ${alpha(0.46)})` }} />
         </div>
       )}
 

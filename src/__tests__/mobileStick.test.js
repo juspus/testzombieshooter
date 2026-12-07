@@ -1,8 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { stickVector, STICK_RADIUS, STICK_DEADZONE } from '../mobileInput'
+import { stickVector, STICK_RADIUS, STICK_RADIUS_UPRIGHT, STICK_DEADZONE } from '../mobileInput'
 import { stickZoneWidth } from '../components/MobileControls'
 
 describe('floating stick vector', () => {
+  it('upright radius: full at the radius, about half at 0.55 of it, default call unchanged', () => {
+    expect(STICK_RADIUS_UPRIGHT).toBeLessThan(STICK_RADIUS)
+    expect(stickVector(STICK_RADIUS_UPRIGHT, 0, STICK_RADIUS_UPRIGHT).mag).toBeCloseTo(1)
+    const half = stickVector(STICK_RADIUS_UPRIGHT * 0.55, 0, STICK_RADIUS_UPRIGHT)
+    expect(half.mag).toBeGreaterThan(0.4)
+    expect(half.mag).toBeLessThan(0.6)
+    expect(stickVector(STICK_RADIUS_UPRIGHT, 0).mag).toBeLessThan(1)
+    expect(stickVector(STICK_RADIUS, 0).mag).toBeCloseTo(1)
+  })
   it('is zero at the centre and inside the dead zone', () => {
     expect(stickVector(0, 0).mag).toBe(0)
     const v = stickVector(STICK_RADIUS * STICK_DEADZONE * 0.9, 0)
