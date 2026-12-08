@@ -3,9 +3,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { preloadSupabase } from './supabase'
 import { initErrorReporting } from './analytics'
+import { installNoLoupe } from './noLoupe'
 
 // Crash reports (opt-out and rate limits live in analytics.js); first, so errors while mounting count too.
 initErrorReporting()
+
+// iOS text magnifier guard (selectstart / touch defaults on gameplay surfaces); see noLoupe.js.
+installNoLoupe()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

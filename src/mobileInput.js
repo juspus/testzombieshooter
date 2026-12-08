@@ -63,10 +63,12 @@ export function resetMobileInput() {
 // ramp to 1 at the ring edge, so a light push walks and a full push runs.
 export const STICK_RADIUS = 48
 export const STICK_DEADZONE = 0.1
-export function stickVector(dx, dy) {
+// Upright (portrait control pad) ring radius: a shorter thumb drag reaches full speed.
+export const STICK_RADIUS_UPRIGHT = 34
+export function stickVector(dx, dy, radius = STICK_RADIUS) {
   const len = Math.hypot(dx, dy)
   if (len === 0) return { x: 0, y: 0, mag: 0, knobX: 0, knobY: 0 }
-  const raw = Math.min(1, len / STICK_RADIUS)
+  const raw = Math.min(1, len / radius)
   const ux = dx / len
   const uy = dy / len
   const mag = raw < STICK_DEADZONE ? 0 : (raw - STICK_DEADZONE) / (1 - STICK_DEADZONE)

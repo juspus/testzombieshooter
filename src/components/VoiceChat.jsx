@@ -75,6 +75,7 @@ export default function VoiceChat() {
       {/* Mobile PTT button */}
       {isMobile && (
         <button
+          data-touch-guard
           style={{ ...styles.pttBtn, background: talking ? 'rgba(0,255,136,0.25)' : 'rgba(0,0,0,0.5)', borderColor: talking ? '#00ff88' : 'rgba(255,255,255,0.2)' }}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setPTT(true) }}
           onPointerUp={() => setPTT(false)}
