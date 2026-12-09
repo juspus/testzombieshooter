@@ -1,4 +1,7 @@
 const SHARE_TOKEN_VERSION = 1
+// The signature is an unkeyed checksum with a pepper that ships in the client bundle, so anyone can
+// mint a valid token. It catches typos and truncation only; it is NOT a security boundary. Consumers
+// (api/share.js) must treat every field, notably `game`, as untrusted input.
 const SHARE_TOKEN_PEPPER = 'cabin-run-share-v1'
 
 export function createRunShareToken(summary) {

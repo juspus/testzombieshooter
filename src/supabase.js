@@ -134,12 +134,17 @@ export async function fetchLeaderboard({ limit = 20, period = 'all' } = {}) {
 /**
  * Has this player already used today's ranked daily on the server? Resolves false when the
  * migration is missing or the request fails (the local record is the fallback).
+ * Asks the daily_attempt_used RPC (20261209000000: anon_id is no longer readable); before that
+ * migration is applied the RPC is missing, so it falls back to the old table query.
  */
 export async function fetchDailyAttemptUsed(seedDate) {
   try {
     const supabase = await getSupabase()
     const { data: { user } } = await supabase.auth.getUser()
     const anon = getAnonId()
+    if (!user && !anon) return false
+    const rpc = await supabase.rpc('daily_attempt_used', { p_seed_date: seedDate, p_anon_id: user ? null : anon })
+    if (!rpc.error) return rpc.data === true
     let q = supabase.from('scores').select('id').eq('mode', 'daily').eq('seed_date', seedDate).limit(1)
     if (user) q = q.eq('user_id', user.id)
     else if (anon) q = q.eq('anon_id', anon)

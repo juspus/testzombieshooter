@@ -5,6 +5,15 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- SECURITY FIXES (2026-12-09, owner: "run a security investigation", then "yes, orchestrate";
+  card r-security, PR #147). Audit found: open redirect on /api/share (fixed: allowlisted hosts
+  only; the share token checksum is NOT a secret), anon_id-rotation bypass of the events cap,
+  unlimited anonymous scores, public anon_id, never-applied revokes and purge. Migration
+  `20261209000000_security_hardening.sql` NEEDS THE OWNER to run it in the SQL editor (+ enable
+  pg_cron if it says so). Main chunk 161.99 / 162 kB: next client change needs a trim or a
+  reasoned raise. Not done (owner's call): P2P exposes IPs in public runs; no security headers;
+  leaked-password protection toggle.
+
 - PLAY UPRIGHT (2026-12-06, owner: "enable mobile vertical mode", run as Sonnet agents; card r-portrait).
   RotateGate deleted; runs play in portrait. World FOV keeps aspect-1 horizontal FOV, vertical cap 105
   (`cameraFov.js`); viewmodel fov 60->90 and shrunk upright; lo-fi upright keeps the 16:9 pixel budget
