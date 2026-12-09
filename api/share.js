@@ -1,11 +1,15 @@
 import { parseRunShareToken } from '../src/shareToken.js'
+import { getSafeOrigin, isAllowedHost } from './_lib/origin.js'
 
 const DEFAULT_GAME_PATH = '/'
 
 export default function handler(req, res) {
-  const requestUrl = getRequestUrl(req)
+  // Everything that ends up in the page (og:url, og:image, the redirect) is built from an
+  // allowlisted origin, never from the raw forwarded host.
+  const safeOrigin = getSafeOrigin(req)
+  const requestUrl = new URL(req.url ?? '/', safeOrigin)
   const summary = getRunSummary(requestUrl.searchParams)
-  const ogImageUrl = new URL('/api/og', requestUrl.origin)
+  const ogImageUrl = new URL('/api/og', safeOrigin)
 
   ogImageUrl.searchParams.set('wave', summary.wave)
   ogImageUrl.searchParams.set('kills', summary.kills)
@@ -15,7 +19,9 @@ export default function handler(req, res) {
 
   const title = `Cabin run: wave ${summary.wave}, ${summary.kills} kill${summary.kills === 1 ? '' : 's'}`
   const description = `I reached wave ${summary.wave} with ${summary.kills} kill${summary.kills === 1 ? '' : 's'} in Cabin.`
-  const gameUrl = summary.gameUrl || new URL(DEFAULT_GAME_PATH, requestUrl.origin).toString()
+  // The share token has no integrity (see src/shareToken.js) and ?game= is attacker-controlled,
+  // so a game URL is only followed when it points at one of our own hosts.
+  const gameUrl = allowedGameUrl(summary.gameUrl) || new URL(DEFAULT_GAME_PATH, safeOrigin).toString()
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=86400')
@@ -48,10 +54,20 @@ export default function handler(req, res) {
 </html>`)
 }
 
-function getRequestUrl(req) {
-  const protocol = req.headers['x-forwarded-proto'] ?? 'https'
-  const host = req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost:3000'
-  return new URL(req.url, `${protocol}://${host}`)
+// Returns the normalized URL when it is https (http only on localhost) and its host is allowlisted,
+// otherwise ''. URL.host is lowercased and includes the port; userinfo is rejected.
+function allowedGameUrl(value) {
+  if (!value) return ''
+  try {
+    const url = new URL(value)
+    if (url.username || url.password) return ''
+    if (!isAllowedHost(url.host)) return ''
+    const local = url.host.startsWith('localhost:')
+    if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return ''
+    return url.toString()
+  } catch {
+    return ''
+  }
 }
 
 function getRunSummary(params) {
