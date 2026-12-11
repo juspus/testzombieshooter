@@ -5,6 +5,10 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- NEW ICON (2026-12-11, owner supplied the image): pixel zombie head. Source `assets/icon-source.jpg`;
+  `python3 scripts/gen-icons.py` writes every size to public/ (any + maskable, apple-touch, favicons).
+  Old cabin `gen_icon.py` and `icon.svg` deleted.
+
 - PLAY UPRIGHT (2026-12-06, owner: "enable mobile vertical mode", run as Sonnet agents; card r-portrait).
   RotateGate deleted; runs play in portrait. World FOV keeps aspect-1 horizontal FOV, vertical cap 105
   (`cameraFov.js`); viewmodel fov 60->90 and shrunk upright; lo-fi upright keeps the 16:9 pixel budget
