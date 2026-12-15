@@ -4,10 +4,12 @@ Builds the app icons from assets/icon-source.jpg (512x512, a rounded tile on whi
   python3 scripts/gen-icons.py
 
 Writes to public/:
-  icon-512.png, icon-192.png        rounded corners, transparent outside ("any")
-  icon-maskable-512.png, -192.png   full-bleed square ("maskable"; the OS crops it)
-  apple-touch-icon.png (180)        full-bleed, opaque (iOS rounds it)
-  favicon-32.png, favicon-48.png    rounded, for the browser tab
+Every file is an opaque full-bleed dark square (no transparent corners): iOS and some
+launchers draw a white plate behind transparency, and the OS rounds the corners itself.
+  icon-512.png, icon-192.png        manifest "any"
+  icon-maskable-512.png, -192.png   manifest "maskable"
+  apple-touch-icon.png (180)        iOS home screen
+  favicon-32.png, favicon-48.png    browser tab
   favicon.ico (16, 32, 48)          the default path browsers request
 """
 from PIL import Image, ImageDraw
@@ -45,23 +47,16 @@ def full_bleed(src):
     return out
 
 
-def rounded(img, size):
-    small = img.resize((size, size), Image.LANCZOS).convert('RGBA')
-    small.putalpha(rounded_mask(size, round(RADIUS * size / img.size[0])))
-    return small
-
-
 def main():
     src = Image.open(SRC).convert('RGB')
-    bleed = full_bleed(src)
+    bleed = full_bleed(src)    # opaque dark square: no transparency anywhere, so no white plate behind it
     for size in (512, 192):
-        rounded(bleed, size).save(os.path.join(OUT, f'icon-{size}.png'), optimize=True)
-        bleed.resize((size, size), Image.LANCZOS).save(
-            os.path.join(OUT, f'icon-maskable-{size}.png'), optimize=True)
+        bleed.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, f'icon-{size}.png'), optimize=True)
+        bleed.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, f'icon-maskable-{size}.png'), optimize=True)
     bleed.resize((180, 180), Image.LANCZOS).save(os.path.join(OUT, 'apple-touch-icon.png'), optimize=True)
     for size in (32, 48):
-        rounded(bleed, size).save(os.path.join(OUT, f'favicon-{size}.png'), optimize=True)
-    rounded(bleed, 48).save(os.path.join(OUT, 'favicon.ico'), sizes=[(16, 16), (32, 32), (48, 48)])
+        bleed.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, f'favicon-{size}.png'), optimize=True)
+    bleed.resize((48, 48), Image.LANCZOS).save(os.path.join(OUT, 'favicon.ico'), sizes=[(16, 16), (32, 32), (48, 48)])
 
 
 if __name__ == '__main__':
