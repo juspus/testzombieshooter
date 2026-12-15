@@ -8,6 +8,7 @@ Writes to public/:
   icon-maskable-512.png, -192.png   full-bleed square ("maskable"; the OS crops it)
   apple-touch-icon.png (180)        full-bleed, opaque (iOS rounds it)
   favicon-32.png, favicon-48.png    rounded, for the browser tab
+  favicon.ico (16, 32, 48)          the default path browsers request
 """
 from PIL import Image, ImageDraw
 import os
@@ -60,6 +61,7 @@ def main():
     bleed.resize((180, 180), Image.LANCZOS).save(os.path.join(OUT, 'apple-touch-icon.png'), optimize=True)
     for size in (32, 48):
         rounded(bleed, size).save(os.path.join(OUT, f'favicon-{size}.png'), optimize=True)
+    rounded(bleed, 48).save(os.path.join(OUT, 'favicon.ico'), sizes=[(16, 16), (32, 32), (48, 48)])
 
 
 if __name__ == '__main__':
