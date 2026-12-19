@@ -5,6 +5,13 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- ULTRAREALISTIC PASS (2026-12-19, owner: "ultrarealistic, spawn sonnet medium agents", then "no performance hit
+  must be felt"; card r-ultrareal, PR #151). Five Sonnet agents, realistic mode only: zombie skin/bump + baked
+  grime, lighting numbers (src/arena/realLighting.js) + noise fire flicker, post SSAO/sharpen/lens/grain in
+  realGfx.js, gore (blood atlas, mist, bullet holes), viewmodel materials + env map + hands. A 6th agent moved
+  realistic code to lazy chunks (main 173.3 -> 162.2 kB). Programs 26 at load, flat after (limit 25 -> 26).
+  Owner said "inspiration Edenfall" but then picked "just ultrarealistic". Not checked on a real GPU.
+
 - REALISTIC GRAPHICS (2026-12-19, owner: "remake the game to be ultrarealistic"; card r-realistic). Asked first:
   owner picked the "realistic pass" (keep engine + phones), not a photoreal asset remake or realistic gameplay.
   Built: Graphics setting Auto / Realistic / Retro (start menu, reloads; auto = realistic with a mouse, retro on

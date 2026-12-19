@@ -4,8 +4,7 @@ import { useGameStore } from '../store'
 import { applySkin } from '../cosmetics'
 import * as THREE from 'three'
 import { feel, getReduceMotion } from '../cameraFeel'
-import { REALISTIC } from '../graphics'
-import { gunMatReal, makeWeaponSceneReal } from '../gunMaterials'
+import { REALISTIC, real } from '../graphics'
 import StaticBake from './StaticBake'
 import { viewmodelParams } from '../cameraFov'
 import { WEAPONS } from '../weapons'
@@ -605,7 +604,7 @@ export default function Gun() {
 
   const gl3 = useThree((st) => st.gl)
   const weaponScene = useMemo(() => {
-    if (REALISTIC) return makeWeaponSceneReal(gl3)   // ambient + key light + environment (gunMaterials.js)
+    if (REALISTIC) return real().makeWeaponSceneReal(gl3)   // ambient + key light + environment (gunMaterials.js)
     const s = new THREE.Scene()
     s.add(new THREE.AmbientLight('#ffffff', 3))
     return s
@@ -781,7 +780,7 @@ export default function Gun() {
     if (upgraded) return upgradedGunMat()
     const o = role ? applySkin(skin, role) : null
     if (REALISTIC) {
-      const m = gunMatReal(o ? o.color : color, o ? o.metalness : metalness, o ? o.roughness : roughness, role, emissive, emissiveIntensity)
+      const m = real().gunMatReal(o ? o.color : color, o ? o.metalness : metalness, o ? o.roughness : roughness, role, emissive, emissiveIntensity)
       return <primitive object={m} attach="material" />
     }
     return (
@@ -798,7 +797,7 @@ export default function Gun() {
 
   flashSize.current = FLASH_SIZE[weapon] ?? 0.16
   // Gloved hands (realistic only): glove / sleeve materials come from the same cached family as the gun.
-  const hands = REALISTIC && !upgraded ? HANDS : null
+  const hands = REALISTIC && !upgraded ? getHands() : null
 
   const flashZ = isCrossbow ? -0.5 : isAK ? -0.65 : isDeagle ? -0.40 : isShotgun ? -0.58 : isFlamethrower ? -0.66 : -0.31
 
@@ -830,10 +829,11 @@ export default function Gun() {
 }
 
 // Glove / sleeve material factories for the viewmodel hands (module level: created once, no per-render allocation).
-const HANDS = REALISTIC ? {
-  glove: (c) => <primitive object={gunMatReal(c, 0.1, 0.95, 'glove')} attach="material" />,
-  cloth: (c) => <primitive object={gunMatReal(c, 0.0, 1, 'cloth')} attach="material" />,
-} : null
+let _hands
+const getHands = () => _hands || (_hands = {
+  glove: (c) => <primitive object={real().gunMatReal(c, 0.1, 0.95, 'glove')} attach="material" />,
+  cloth: (c) => <primitive object={real().gunMatReal(c, 0.0, 1, 'cloth')} attach="material" />,
+})
 
 // Model component per weapon id, resolved from the `model` name in src/weapons/<gun>.js. The Gun picks its model here.
 const GUN_MODELS = { PistolModel, AKModel, DeagleModel, ShotgunModel, FlamethrowerModel, CrossbowModel }

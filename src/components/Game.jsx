@@ -6,19 +6,14 @@ import { startEerieMusic, stopEerieMusic, setMusicIntensity } from '../sounds'
 import DoorBarricades from './DoorBarricades'
 import Player from './Player'
 import Gun from './Gun'
-import Knife from './Knife'
 import ZombieManager from './ZombieManager'
 import BulletTrails from './BulletTrails'
-import ImpactFX from './ImpactFX'
 import Grenades from './Grenades'
 import ShellCasings from './ShellCasings'
 import FlameSpray from './FlameSpray'
-import BloodFX from './BloodFX'
 import HUD from './HUD'
 import Screens from './Screens'
 import Shop from './Shop'
-import ForestSkybox from './ForestSkybox'
-import GasStationSkybox from './GasStationSkybox'
 import RemotePlayer from './RemotePlayer'
 import PowerUps from './PowerUps'
 import Machines from './Machines'
@@ -60,6 +55,11 @@ const retryImport = (load) => load().catch((err) => {
 const afterReal = (load) => () => (realReady ? realReady.then(load) : load())   // realistic: textures need realGfx.js first
 const Arena = lazy(() => retryImport(afterReal(() => import('./Arena'))))
 const DinerArena = lazy(() => retryImport(afterReal(() => import('./DinerArena'))))
+const ForestSkybox = lazy(() => retryImport(afterReal(() => import('./ForestSkybox'))))
+const GasStationSkybox = lazy(() => retryImport(afterReal(() => import('./GasStationSkybox'))))
+const ImpactFX = lazy(() => retryImport(afterReal(() => import('./ImpactFX'))))
+const BloodFX = lazy(() => retryImport(afterReal(() => import('./BloodFX'))))
+const Knife = lazy(() => retryImport(afterReal(() => import('./Knife'))))
 
 // Without this, a failed arena chunk unmounts the whole app (menu included) to a blank page.
 let sceneFailed = false   // the canvas tearing down fires webglcontextlost: not a "RECONNECTING" case

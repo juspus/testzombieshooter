@@ -18,8 +18,7 @@
 // so a new variant colour costs a material lookup, not a geometry build or a GPU upload.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { REALISTIC } from './graphics'
-import { getSkinTexture, skinNanGuard, addSkinUVs, sicklyColor, tintVertices } from './zombieSkin'
+import { REALISTIC, real } from './graphics'
 
 // Palette slot names, in uniform order (index 0 is reserved for "fixed colour": white).
 export const SLOTS = ['shirt', 'shirtTear', 'pants', 'skin', 'skinDark', 'skinVein', 'skullBone', 'skullDark', 'accent', 'eye', 'baseVein']
@@ -67,9 +66,9 @@ function bakeBox(part) {
     // Detail UVs + baked creases / dried blood. Eyes and glowing boxes stay clean.
     if (!part.em) {
       const key = Math.round(part.p[0] * 977 + part.p[1] * 1663 + part.p[2] * 2339 + part.s[0] * 311 + part.s[1] * 523 + part.s[2] * 709) | 0
-      tintVertices(color, g.attributes.normal.array, g.attributes.position.array, n, key, sl === SLOT_INDEX.skin || sl === SLOT_INDEX.shirt)
+      real().tintVertices(color, g.attributes.normal.array, g.attributes.position.array, n, key, sl === SLOT_INDEX.skin || sl === SLOT_INDEX.shirt)
     }
-    addSkinUVs(g)
+    real().addSkinUVs(g)
   }
   const follow = part.em === true ? 1 : 0
   let er = 0, eg = 0, eb = 0, ea = 0
@@ -138,19 +137,19 @@ export function zombieMaterial(key, colors) {
   if (mat) return mat
   const pal = new Float32Array(PAL_LEN * 3).fill(1)
   SLOTS.forEach((name, i) => {
-    const c = REALISTIC ? sicklyColor(name, rgb(colors[name])) : rgb(colors[name])
+    const c = REALISTIC ? real().sicklyColor(name, rgb(colors[name])) : rgb(colors[name])
     pal[(i + 1) * 3] = c[0]; pal[(i + 1) * 3 + 1] = c[1]; pal[(i + 1) * 3 + 2] = c[2]
   })
   mat = new THREE.MeshStandardMaterial({ vertexColors: true })
   mat.userData.palette = pal
   mat.userData.paletteHex = colors
   if (REALISTIC) {
-    const tex = getSkinTexture()
+    const tex = real().getSkinTexture()
     mat.map = tex
     mat.bumpMap = tex
     mat.bumpScale = 1.2
     mat.customProgramCacheKey = () => 'zombie-parts-v1-real'
-    mat.onBeforeCompile = (shader) => { patchZombieShader(shader, pal); skinNanGuard(shader) }
+    mat.onBeforeCompile = (shader) => { patchZombieShader(shader, pal); real().skinNanGuard(shader) }
   } else {
     mat.customProgramCacheKey = () => 'zombie-parts-v1'
     mat.onBeforeCompile = (shader) => patchZombieShader(shader, pal)

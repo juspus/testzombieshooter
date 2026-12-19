@@ -5,8 +5,7 @@ import * as THREE from 'three'
 import { KNIFE_PALETTES } from '../cosmetics'
 import { registerFx, knife } from '../fxBus'
 import { viewmodelParams } from '../cameraFov'
-import { REALISTIC } from '../graphics'
-import { gunMatReal, makeWeaponSceneReal } from '../gunMaterials'
+import { REALISTIC, real } from '../graphics'
 import StaticBake from './StaticBake'
 
 const SWING_DUR = 0.35  // seconds for full swing arc
@@ -15,7 +14,7 @@ export function HuntingKnifeModel({ hand = false }) {
   const kp = KNIFE_PALETTES[useGameStore((s) => s.cosmetics?.knifeSkin)] ?? KNIFE_PALETTES.default  // cosmetic only
   // Blade material always carries emissive (black / 0 on the default skin) so every
   // skin is the same material config -> one shader program, no recompile on equip.
-  const R = (c, m, r, role, em = '#000000', ei = 0) => <primitive object={gunMatReal(c, m, r, role, em, ei)} attach="material" />
+  const R = (c, m, r, role, em = '#000000', ei = 0) => <primitive object={real().gunMatReal(c, m, r, role, em, ei)} attach="material" />
   const metal  = REALISTIC ? R(kp.color, kp.metalness, kp.roughness, 'chrome', kp.emissive, kp.emissiveIntensity) : (
     <meshStandardMaterial
       color={kp.color}
@@ -129,7 +128,7 @@ export default function Knife() {
   const gl3 = useThree((st) => st.gl)
   const weaponScene = useMemo(() => {
     if (REALISTIC) {   // same light setup as Gun.jsx (incl. an unlit point light) => the knife shares the gun's shader programs
-      const rs = makeWeaponSceneReal(gl3)
+      const rs = real().makeWeaponSceneReal(gl3)
       rs.add(new THREE.PointLight('#ff9900', 0, 4))
       return rs
     }

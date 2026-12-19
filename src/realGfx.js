@@ -3,6 +3,8 @@
 // LofiPass.jsx can read it synchronously through real()).
 import { DepthTexture, Vector4 } from 'three'
 import { rng } from './textures'
+export * from './zombieSkin'
+export * from './gunMaterials'
 
 const SIZE = 64
 const HI = 256
