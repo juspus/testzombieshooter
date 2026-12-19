@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { WINDOW_DEFS } from '../maps/cabin'
 import { weather, FX_OFF } from '../weather'
 import { modFx } from '../modifiers'
+import { fireFlicker } from '../arena/realLighting'
+import { REALISTIC } from '../graphics'
 
 // Cabin lights that misbehave + static moonbeams with drifting dust.
 // The Arena's existing point lights register themselves in `lightReg` (callback
@@ -190,8 +192,8 @@ export default function LivingLights() {
     }
 
     // ── fireplace flicker: sines + noise ──
-    const fire = 1 + 0.10 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 17.3 + 2) + 0.14 * smooth(t * 4.2)
-    const fire2 = 1 + 0.12 * Math.sin(t * 11.7 + 1) + 0.07 * Math.sin(t * 21.1) + 0.16 * smooth(t * 5.3 + 9)
+    const fire = REALISTIC ? fireFlicker(t, 1.7) : 1 + 0.10 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 17.3 + 2) + 0.14 * smooth(t * 4.2)
+    const fire2 = REALISTIC ? fireFlicker(t, 8.3) : 1 + 0.12 * Math.sin(t * 11.7 + 1) + 0.07 * Math.sin(t * 21.1) + 0.16 * smooth(t * 5.3 + 9)
 
     for (let i = 0; i < KEYS.length; i++) {
       const l = lightReg[KEYS[i]]

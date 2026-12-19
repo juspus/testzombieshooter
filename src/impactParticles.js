@@ -3,6 +3,8 @@
 // per-event allocation. Purely cosmetic -- no net sync needed. The mesh is
 // mounted by components/ImpactFX.jsx; the store and Player call spawnImpact().
 import * as THREE from 'three'
+import { REALISTIC } from './graphics'
+import { bulletHoles } from './fxBus'
 
 export const POOL = 128
 
@@ -39,6 +41,8 @@ const rnd = Math.random
 const pal = (list) => list.map((c) => new THREE.Color(c))   // pre-parsed: no string parsing per emit
 const SPARK = pal(['#fff2a0', '#ffd24a', '#ff9a2a'])
 const DUST = pal(['#8a8478', '#6e695f', '#a39d90'])
+const PUFF = pal(['#7d786d', '#6a665d', '#8f897c', '#5e5a52'])      // realistic: fine drifting dust
+const SPLINTER = pal(['#a07a44', '#7d5a2c', '#c8a468', '#4a2f14'])
 const WOOD = pal(['#b08850', '#8a6334', '#c9a46a', '#5c3a1a'])
 const METAL = pal(['#ffffff', '#cfe8ff', '#ffe9a8'])                 // armour ricochet
 const GORE = pal(['#7a9a1c', '#d9791c', '#a8b04a', '#4a6a14'])       // exploder burst
@@ -79,6 +83,19 @@ function burst(p, n, count, speed, spread, sMin, sMax, ttl, g, palette, elongate
 // kind: 'wall' | 'plank' | 'floor' | 'break' | 'metal' | 'burst' | 'acid'. intensity scales particle count (shotgun pellets use less).
 export function spawnImpact(point, normal, kind = 'wall', intensity = 1) {
   const n = (c) => Math.max(1, Math.round(c * intensity))
+  if (REALISTIC) {
+    // Surface-matched extras: a slow dust puff everywhere, wood splinters on planks, fewer, shorter sparks.
+    if (kind === 'wall' || kind === 'floor' || kind === 'plank') {
+      burst(point, normal, n(kind === "floor" ? 4 : 3), 1.0, 0.6, 0.035, 0.07, 0.9, -0.4, PUFF, false)
+      bulletHoles.add(point, normal, kind)
+    }
+    if (kind === 'plank') burst(point, normal, n(5), 5.5, 0.6, 0.012, 0.025, 0.6, 9, SPLINTER, true)
+    if (kind === 'wall') {
+      burst(point, normal, n(3), 3.5, 0.7, 0.015, 0.03, 0.4, 7, SPLINTER, true)
+      return burst(point, normal, n(2), 5, 0.6, 0.02, 0.035, 0.18, 6, SPARK, true)
+    }
+    if (kind === 'floor') return burst(point, normal, n(3), 2.8, 0.7, 0.03, 0.06, 0.45, 8, DUST, false)
+  }
   if (kind === 'plank') {
     burst(point, normal, n(6), 4.5, 0.9, 0.035, 0.07, 0.55, 9, WOOD, true)
     burst(point, normal, n(2), 2.5, 0.8, 0.03, 0.045, 0.2, 0, SPARK, false)

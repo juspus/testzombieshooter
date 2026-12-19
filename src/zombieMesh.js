@@ -18,6 +18,8 @@
 // so a new variant colour costs a material lookup, not a geometry build or a GPU upload.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { REALISTIC } from './graphics'
+import { getSkinTexture, skinNanGuard, addSkinUVs, sicklyColor, tintVertices } from './zombieSkin'
 
 // Palette slot names, in uniform order (index 0 is reserved for "fixed colour": white).
 export const SLOTS = ['shirt', 'shirtTear', 'pants', 'skin', 'skinDark', 'skinVein', 'skullBone', 'skullDark', 'accent', 'eye', 'baseVein']
@@ -44,7 +46,7 @@ function boxGeo(w, h, d) {
 // part = { s:[w,h,d], p:[x,y,z], r:[rx,ry,rz]|null, c:'#hex'|'@slot', ro, me, em:null|true|'#hex', ei }
 function bakeBox(part) {
   const g = boxGeo(part.s[0], part.s[1], part.s[2]).clone()
-  g.deleteAttribute('uv')
+  g.deleteAttribute('uv')   // realistic mode re-adds world-scale skin UVs below
   if (part.r) _q.setFromEuler(_e.set(part.r[0], part.r[1], part.r[2]))
   else _q.identity()
   g.applyMatrix4(_m.compose(_p.set(part.p[0], part.p[1], part.p[2]), _q, _one))
@@ -60,6 +62,14 @@ function bakeBox(part) {
   } else {
     _col.set(part.c)
     for (let i = 0; i < n; i++) { color[i * 3] = _col.r; color[i * 3 + 1] = _col.g; color[i * 3 + 2] = _col.b }
+  }
+  if (REALISTIC) {
+    // Detail UVs + baked creases / dried blood. Eyes and glowing boxes stay clean.
+    if (!part.em) {
+      const key = Math.round(part.p[0] * 977 + part.p[1] * 1663 + part.p[2] * 2339 + part.s[0] * 311 + part.s[1] * 523 + part.s[2] * 709) | 0
+      tintVertices(color, g.attributes.normal.array, g.attributes.position.array, n, key, sl === SLOT_INDEX.skin || sl === SLOT_INDEX.shirt)
+    }
+    addSkinUVs(g)
   }
   const follow = part.em === true ? 1 : 0
   let er = 0, eg = 0, eb = 0, ea = 0
@@ -128,14 +138,23 @@ export function zombieMaterial(key, colors) {
   if (mat) return mat
   const pal = new Float32Array(PAL_LEN * 3).fill(1)
   SLOTS.forEach((name, i) => {
-    const c = rgb(colors[name])
+    const c = REALISTIC ? sicklyColor(name, rgb(colors[name])) : rgb(colors[name])
     pal[(i + 1) * 3] = c[0]; pal[(i + 1) * 3 + 1] = c[1]; pal[(i + 1) * 3 + 2] = c[2]
   })
   mat = new THREE.MeshStandardMaterial({ vertexColors: true })
   mat.userData.palette = pal
   mat.userData.paletteHex = colors
-  mat.customProgramCacheKey = () => 'zombie-parts-v1'
-  mat.onBeforeCompile = (shader) => patchZombieShader(shader, pal)
+  if (REALISTIC) {
+    const tex = getSkinTexture()
+    mat.map = tex
+    mat.bumpMap = tex
+    mat.bumpScale = 1.2
+    mat.customProgramCacheKey = () => 'zombie-parts-v1-real'
+    mat.onBeforeCompile = (shader) => { patchZombieShader(shader, pal); skinNanGuard(shader) }
+  } else {
+    mat.customProgramCacheKey = () => 'zombie-parts-v1'
+    mat.onBeforeCompile = (shader) => patchZombieShader(shader, pal)
+  }
   _palCache.set(key, mat)
   return mat
 }

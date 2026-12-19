@@ -1,4 +1,5 @@
 import { useMemo, useRef, useEffect } from 'react'
+import { DINER_MOON, DINER_AMBIENT, DINER_HEMI, DINER_BULB_COLOR } from '../arena/realLighting'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useGameStore } from '../store'
@@ -525,8 +526,8 @@ function Chest() {
 // The diner's three interior point lights. Intensity-only animation (never mount/unmount):
 // the Blackout wave modifier eases modFx.lightMul to 0, same as the cabin's LivingLights.
 const BULBS = [
-  { pos: [0, WH - 0.4, 2], color: '#fff3d8', i: 12, d: 16 },
-  { pos: [0, WH - 0.4, -3.5], color: '#fff3d8', i: 10, d: 14 },
+  { pos: [0, WH - 0.4, 2], color: DINER_BULB_COLOR, i: 12, d: 16 },
+  { pos: [0, WH - 0.4, -3.5], color: DINER_BULB_COLOR, i: 10, d: 14 },
   { pos: [CHEST_POS.x, 1.0, CHEST_POS.z], color: '#ffcc44', i: 5, d: 8 },
 ]
 function DinerBulbs() {
@@ -549,14 +550,15 @@ export default function DinerArena() {
       {/* ── Lighting — same shape as the cabin's rig: one shadow-casting
            directional light, ambient + hemisphere fill, a few non-shadow
            point lights for interior glow. No new shadow casters. ── */}
-      <ambientLight intensity={0.6} color="#dce4e8" />
-      <directionalLight position={[-20, 35, -15]} color="#d0e0ff" intensity={1.6} castShadow
+      <ambientLight intensity={DINER_AMBIENT.intensity} color={DINER_AMBIENT.color} />
+      <directionalLight position={[-20, 35, -15]} color={DINER_MOON.color} intensity={DINER_MOON.intensity} castShadow
+        shadow-bias={DINER_MOON.shadowBias} shadow-normalBias={DINER_MOON.normalBias} shadow-radius={DINER_MOON.radius}
         shadow-mapSize-width={512} shadow-mapSize-height={512}
         shadow-camera-near={1} shadow-camera-far={80}
         shadow-camera-left={-14} shadow-camera-right={14}
         shadow-camera-top={14} shadow-camera-bottom={-14}
       />
-      <hemisphereLight skyColor="#3a4858" groundColor="#100c08" intensity={0.45} />
+      <hemisphereLight skyColor={DINER_HEMI.sky} groundColor={DINER_HEMI.ground} intensity={DINER_HEMI.intensity} />
       <DinerBulbs />
 
       {/* Window planks follow the store: they stay out of the bake. */}

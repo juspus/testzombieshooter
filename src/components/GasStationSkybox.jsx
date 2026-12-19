@@ -12,6 +12,7 @@ const SKYBOX_RADIUS = 46
 const SKYBOX_HEIGHT = 70
 const TEXTURE_WIDTH = 2048
 const TEXTURE_HEIGHT = 512
+const RES = REALISTIC ? 2 : 1   // realistic: twice the pixels, smoothed
 
 const palette = {
   skyTop: '#05070f',
@@ -60,10 +61,11 @@ function makeGasStationTexture() {
 
   const rng = createRandom(0x6a5051)
   const canvas = document.createElement('canvas')
-  canvas.width = TEXTURE_WIDTH
-  canvas.height = TEXTURE_HEIGHT
+  canvas.width = TEXTURE_WIDTH * RES
+  canvas.height = TEXTURE_HEIGHT * RES
   const ctx = canvas.getContext('2d')
-  ctx.imageSmoothingEnabled = false
+  ctx.imageSmoothingEnabled = REALISTIC
+  ctx.scale(RES, RES)
 
   const sky = ctx.createLinearGradient(0, 0, 0, TEXTURE_HEIGHT)
   sky.addColorStop(0, palette.skyTop)
@@ -85,8 +87,27 @@ function makeGasStationTexture() {
   ctx.arc(moonX, moonY, 16, 0, Math.PI * 2)
   ctx.fill()
 
+  if (REALISTIC) {
+    // Smooth moon disc, stars with varied brightness, and sodium-vapour light pollution at the horizon.
+    const disc = ctx.createRadialGradient(moonX - 3, moonY - 3, 2, moonX, moonY, 16)
+    disc.addColorStop(0, '#b8c4d4')
+    disc.addColorStop(1, '#8a98ac')
+    ctx.fillStyle = disc
+    ctx.beginPath(); ctx.arc(moonX, moonY, 15, 0, Math.PI * 2); ctx.fill()
+    for (let i = 0; i < 480; i += 1) {
+      const b = rng()
+      ctx.fillStyle = `rgba(${170 + b * 70}, ${185 + b * 60}, 255, ${0.2 + b * 0.5})`
+      ctx.beginPath(); ctx.arc(rng() * TEXTURE_WIDTH, Math.pow(rng(), 1.5) * 240, b > 0.97 ? 1.1 : 0.45 + b * 0.4, 0, Math.PI * 2); ctx.fill()
+    }
+    const pol = ctx.createLinearGradient(0, 200, 0, 345)
+    pol.addColorStop(0, 'rgba(120, 80, 40, 0)')
+    pol.addColorStop(1, 'rgba(120, 82, 44, 0.30)')
+    ctx.fillStyle = pol
+    ctx.fillRect(0, 200, TEXTURE_WIDTH, 150)
+  }
+
   // Stars
-  for (let i = 0; i < 160; i += 1) {
+  if (!REALISTIC) for (let i = 0; i < 160; i += 1) {
     ctx.fillStyle = rng() < 0.8 ? '#2c3648' : '#44506a'
     ctx.fillRect(Math.floor(rng() * TEXTURE_WIDTH), Math.floor(10 + rng() * 190), 1, 1)
   }

@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
+import { FOG_COLOR } from '../arena/realLighting'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useGameStore } from '../store'
 import { startEerieMusic, stopEerieMusic, setMusicIntensity } from '../sounds'
@@ -181,7 +182,7 @@ export default function Game() {
         <Suspense fallback={null}>
         {/* Realistic graphics: hold every texture user and LofiPass until realGfx.js is loaded (graphics.js). */}
         <RealGate>
-        <fog attach="fog" args={['#0b1118', 7, 34]} />
+        <fog attach="fog" args={[FOG_COLOR, 7, 34]} />
         {mapId === 'diner' ? <GasStationSkybox /> : <ForestSkybox />}
         {mapId === 'diner' ? <DinerArena /> : <Arena />}
         <DoorBarricades />

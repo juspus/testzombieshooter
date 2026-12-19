@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { FOG_COLOR } from '../arena/realLighting'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useGameStore } from '../store'
@@ -30,7 +31,7 @@ const FLASH_AIM = 10          // beam converges on a point this far along the ca
 const HAND = new THREE.Vector3(-0.26, -0.2, -0.32)
 const LENS_Z = -0.11          // lens centre ahead of the hand origin (hand-local -z)
 const FOG_RED = new THREE.Color('#3a0c0c')   // Bloodlust fallback when lofi is off
-const _fogBase = new THREE.Color('#0b1118')
+const _fogBase = new THREE.Color(FOG_COLOR)
 const _dir = new THREE.Vector3()
 const _off = new THREE.Vector3()
 const _lens = new THREE.Vector3()

@@ -151,6 +151,7 @@ export default function LofiPass({ exposure = 1 }) {
       depthTest: false,
       depthWrite: false,
     })
+    if (REALISTIC) real().attach(rt, mat)   // depth texture + camera uniforms for SSAO
     const mesh = new THREE.Mesh(geo, mat)
     mesh.frustumCulled = false
     const quadScene = new THREE.Scene()
@@ -183,7 +184,7 @@ export default function LofiPass({ exposure = 1 }) {
   }, [api])
 
   // Before Gun/Knife (priority 1): size + bind the target so their gl.render calls land in it.
-  useFrame(({ gl: r, size, clock }) => {
+  useFrame(({ gl: r, size, clock, camera }) => {
     const { w, h } = REALISTIC
       ? realSize(_height / LOFI_HEIGHT, size.width, size.height, r.getPixelRatio(), _size)
       : lofiSize(_height, size.width, size.height, _size)
@@ -194,6 +195,7 @@ export default function LofiPass({ exposure = 1 }) {
       mat.uniforms.uAspect.value = w / h
     }
     mat.uniforms.uTime.value = clock.elapsedTime
+    if (REALISTIC) real().update(mat, camera)
     mat.uniforms.uTint.value = modFx.tint
     mat.uniforms.uExposure.value = baseExposure.current * modFx.exposureMul   // Blackout dims the final pass
     r.setRenderTarget(rt)

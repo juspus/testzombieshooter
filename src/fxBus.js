@@ -12,6 +12,7 @@ export const trails = { add: noop }                                  // (start, 
 export const shells = { eject: noop }                                // (origin, right)
 export const flameSpray = { spray: noop }                            // (origin, dir, count)
 export const blood = { spawn: noop }                                 // (point, dir, intensity, pellet)
+export const bulletHoles = { add: noop }                             // (point, normal, kind) realistic mode: persistent holes on walls / floor / planks
 export const bolts = { fire: noop }                                  // (from, to, opts)
 export const grenades = { throw: noop }                              // (data)
 // Viewmodel: Gun.jsx and Knife.jsx animate from these. getMuzzlePosition returns undefined while
