@@ -1,23 +1,19 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
+import { FOG_COLOR } from '../arena/realLighting'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useGameStore } from '../store'
 import { startEerieMusic, stopEerieMusic, setMusicIntensity } from '../sounds'
 import DoorBarricades from './DoorBarricades'
 import Player from './Player'
 import Gun from './Gun'
-import Knife from './Knife'
 import ZombieManager from './ZombieManager'
 import BulletTrails from './BulletTrails'
-import ImpactFX from './ImpactFX'
 import Grenades from './Grenades'
 import ShellCasings from './ShellCasings'
 import FlameSpray from './FlameSpray'
-import BloodFX from './BloodFX'
 import HUD from './HUD'
 import Screens from './Screens'
 import Shop from './Shop'
-import ForestSkybox from './ForestSkybox'
-import GasStationSkybox from './GasStationSkybox'
 import RemotePlayer from './RemotePlayer'
 import PowerUps from './PowerUps'
 import Machines from './Machines'
@@ -40,6 +36,7 @@ import { installWakeLock } from '../wakeLock'
 import { handleContextLost, handleContextRestored } from '../pause'
 import PerfOverlay, { PERF_ON, BENCH_ON } from './PerfOverlay'
 import LofiPass, { LOFI_ON, LOFI_EXPOSURE, renderLofiNow } from './LofiPass'
+import { REALISTIC, realReady, RealGate } from '../graphics'
 
 // The map is fixed per page load (mapSelect.js reloads to change it), so only the arena that will be
 // used is downloaded, and its import starts right now, in parallel with the rest of startup.
@@ -55,8 +52,14 @@ const retryImport = (load) => load().catch((err) => {
   setTimeout(() => window.location.reload(), 1500)
   return new Promise(() => {})   // stay suspended (menu stays usable) until the reload
 })
-const Arena = lazy(() => retryImport(() => import('./Arena')))
-const DinerArena = lazy(() => retryImport(() => import('./DinerArena')))
+const afterReal = (load) => () => (realReady ? realReady.then(load) : load())   // realistic: textures need realGfx.js first
+const Arena = lazy(() => retryImport(afterReal(() => import('./Arena'))))
+const DinerArena = lazy(() => retryImport(afterReal(() => import('./DinerArena'))))
+const ForestSkybox = lazy(() => retryImport(afterReal(() => import('./ForestSkybox'))))
+const GasStationSkybox = lazy(() => retryImport(afterReal(() => import('./GasStationSkybox'))))
+const ImpactFX = lazy(() => retryImport(afterReal(() => import('./ImpactFX'))))
+const BloodFX = lazy(() => retryImport(afterReal(() => import('./BloodFX'))))
+const Knife = lazy(() => retryImport(afterReal(() => import('./Knife'))))
 
 // Without this, a failed arena chunk unmounts the whole app (menu included) to a blank page.
 let sceneFailed = false   // the canvas tearing down fires webglcontextlost: not a "RECONNECTING" case
@@ -73,10 +76,11 @@ class SceneErrorBoundary extends Component {
     )
   }
 }
-if (typeof window !== 'undefined') (getInitialMapId() === 'diner' ? import('./DinerArena') : import('./Arena')).catch(() => {})
+if (typeof window !== 'undefined') afterReal(() => (getInitialMapId() === 'diner' ? import('./DinerArena') : import('./Arena')))().catch(() => {})
 
 // Versus-only UI (rival link, mail HUD, Director screens) is its own chunk. It mounts the first time a
 // room is hosted or joined, a versus run starts or a Director match exists, then stays (like it always did).
+const BodycamOverlay = REALISTIC ? lazy(() => retryImport(afterReal(() => import('./BodycamOverlay')))) : null
 const VersusLayer = lazy(() => import('./VersusLayer'))
 function VersusMount() {
   const needed = useGameStore((s) => Boolean(s.roomCode || s.mpRole || s.runMode === 'versus' || s.versus?.active || s.director?.active))
@@ -153,9 +157,10 @@ export default function Game() {
       <Canvas
         shadows
         frameloop={dirFrozen ? 'never' : 'always'}
-        // Lo-fi pass: the scene renders at ~300px tall, so MSAA and hi-dpi are wasted work.
+        // Lo-fi pass: the scene renders at ~300px tall, so MSAA and hi-dpi are wasted work. Realistic: the pass
+        // renders into its own MSAA target at the canvas resolution, so the canvas keeps hi-dpi but needs no MSAA.
         gl={{ preserveDrawingBuffer: true, antialias: !LOFI_ON }}
-        dpr={LOFI_ON ? 1 : [1, 2]}
+        dpr={LOFI_ON && !REALISTIC ? 1 : [1, 2]}
         camera={{ fov: 75, near: 0.1, far: 200 }}
         style={{ width: '100%', height: '100%' }}
         // Never drop a resize: an ignored height-only change (bookmarks bar, URL bar, PWA launch)
@@ -176,7 +181,9 @@ export default function Game() {
         {/* One boundary around the whole scene: nothing renders until the lazy arena (and its 11 lights) exists,
             so no shader is ever compiled for a light count the run will not have (that left 4 dead programs). */}
         <Suspense fallback={null}>
-        <fog attach="fog" args={['#0b1118', 7, 34]} />
+        {/* Realistic graphics: hold every texture user and LofiPass until realGfx.js is loaded (graphics.js). */}
+        <RealGate>
+        <fog attach="fog" args={[FOG_COLOR, 7, 34]} />
         {mapId === 'diner' ? <GasStationSkybox /> : <ForestSkybox />}
         {mapId === 'diner' ? <DinerArena /> : <Arena />}
         <DoorBarricades />
@@ -201,10 +208,12 @@ export default function Game() {
         <FrameGovernor />
         {(PERF_ON || BENCH_ON) && <PerfOverlay />}
         <Storm />
+        </RealGate>
         </Suspense>
       </Canvas>
       </SceneErrorBoundary>
 
+      {REALISTIC && BodycamOverlay && isActive && !dirFrozen && <Suspense fallback={null}><BodycamOverlay /></Suspense>}
       {isActive && !dirFrozen && <HUD />}
       </div>
       {PadPanel && <PadPanel pad={pad} />}

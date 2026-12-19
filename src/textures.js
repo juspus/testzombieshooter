@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { REALISTIC, real } from './graphics'
 
 // Procedural lo-fi surface textures (Wave 2 "Real surfaces").
 //
@@ -16,6 +17,11 @@ import * as THREE from 'three'
 // textures and no extra shader programs (all are meshStandardMaterial + map).
 //
 // GPU cost: 8 kinds x 64x64x4 B x 1.33 (mips) ~ 175 KB total.
+//
+// Realistic graphics (graphics.js): the same 64x64 patterns are upscaled (realGfx.js) to 256x256 with crisp-but-smooth
+// interpolation plus fine multi-octave grain, sampled with linear filtering + anisotropy, and every
+// textured material also gets a bump map from the same luminance. Every textured material carries the
+// same maps, so they still share one shader program (~6 MB GPU on desktop).
 
 const SIZE = 64
 
@@ -33,7 +39,7 @@ const KINDS = {
   vinyl:   { tile: 0.6, dir: false },
 }
 
-function rng(seed) {
+export function rng(seed) {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6D2B79F5) >>> 0
@@ -235,23 +241,77 @@ const GENERATORS = {
   vinyl:   () => genVinyl(0x71A1),
 }
 
+const HI = 256   // realGfx.js upscales to this
+const BUMP_SCALE = 1.2
+
+function seedOf(kind) { let h = 0; for (const ch of kind) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h }
+
+function makeTexture(data, size, srgb) {
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat)
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = THREE.RepeatWrapping
+  t.wrapT = THREE.RepeatWrapping
+  if (REALISTIC) {
+    t.magFilter = THREE.LinearFilter
+    t.minFilter = THREE.LinearMipmapLinearFilter
+    t.anisotropy = 8   // three clamps to the GPU's max
+  } else {
+    t.magFilter = THREE.NearestFilter
+    t.minFilter = THREE.NearestMipmapLinearFilter
+  }
+  t.generateMipmaps = true
+  t.needsUpdate = true
+  return t
+}
+
 const _tex = new Map()
+const _bump = new Map()
 const _mat = new Map()
 const _geo = new Map()
 
 export function getTexture(kind) {
   let t = _tex.get(kind)
   if (t) return t
-  t = new THREE.DataTexture(GENERATORS[kind](), SIZE, SIZE, THREE.RGBAFormat)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = THREE.RepeatWrapping
-  t.wrapT = THREE.RepeatWrapping
-  t.magFilter = THREE.NearestFilter
-  t.minFilter = THREE.NearestMipmapLinearFilter
-  t.generateMipmaps = true
-  t.needsUpdate = true
+  const base = GENERATORS[kind]()
+  if (REALISTIC) {
+    const R = real()
+    if (!R) throw new Error('getTexture: realistic graphics chunk not loaded (render the scene inside RealGate)')
+    const hi = R.upscale(base, seedOf(kind))
+    t = makeTexture(hi, HI, true)
+    _bump.set(kind, makeTexture(hi, HI, false))   // same pixels, read linear as height
+  } else {
+    t = makeTexture(base, SIZE, true)
+  }
   _tex.set(kind, t)
   return t
+}
+
+// Realistic only: the height map for a kind (null in retro).
+export function getBumpTexture(kind) {
+  if (!GENERATORS[kind]) return null
+  getTexture(kind)
+  return _bump.get(kind) || null
+}
+
+// three's bump mapping normalizes a zero vector on surfaces seen edge-on (fDet ~ 0), giving NaN normals; the
+// NaN then spreads through the HDR target's mips into the bloom as black / white blocks. Fall back to the
+// unbumped normal there. One cache key so every bumped material still shares one program per variant.
+function bumpNanGuard(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
+    '#include <normal_fragment_maps>\n\tif (any(isnan(normal))) normal = nonPerturbedNormal;')
+}
+const bumpKey = () => 'bump-nan-guard'
+
+// Realistic graphics only: give a textured MeshStandardMaterial its kind's bump map (no-op in retro).
+export function applyBump(m, kind) {
+  const bump = getBumpTexture(kind)
+  if (!bump || !m.isMeshStandardMaterial) return m
+  m.bumpMap = bump
+  m.bumpScale = BUMP_SCALE
+  m.onBeforeCompile = bumpNanGuard
+  m.customProgramCacheKey = bumpKey
+  m.userData.bakeSafe = true   // staticMerge.js: this patch does not depend on the mesh, so merging is fine
+  return m
 }
 
 // Shared material per (kind, colour, roughness, metalness, side). Never created
@@ -261,6 +321,7 @@ export function getTexMaterial(kind, color, roughness = 0.95, metalness = 0, sid
   let m = _mat.get(key)
   if (!m) {
     m = new THREE.MeshStandardMaterial({ map: getTexture(kind), color, roughness, metalness, side })
+    applyBump(m, kind)
     _mat.set(key, m)
   }
   return m
@@ -327,5 +388,6 @@ export const TEXTURE_KINDS = Object.keys(GENERATORS)
 export function textureBytes() {
   let n = 0
   for (const t of _tex.values()) n += t.image.data.length * 1.34
+  for (const t of _bump.values()) n += t.image.data.length * 1.34
   return n
 }

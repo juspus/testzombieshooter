@@ -8,6 +8,7 @@
 //   rotation  [rx,ry,rz] Euler XYZ, or null
 //   emissive  a '#hex', or true = glow in the box's own (slot) colour
 import { bakeParts, slot } from './zombieMesh'
+import { REALISTIC, real } from './graphics'
 
 // Palette slots (per zombie: see zombieVariant.js getVariantColors and the archetype colours).
 const shirt = slot('shirt'), shirtTear = slot('shirtTear'), pants = slot('pants')
@@ -290,9 +291,10 @@ function spiderLowerParts(arm) {
 
 // ── Cached merged geometries ────────────────────────────────────────────────
 const _geo = new Map()
-function cached(key, build) {
+// Realistic graphics: the stock box list goes through the gore pass (zombieSkin.js, lazy chunk).
+function cached(key, build, gore, flags) {
   let g = _geo.get(key)
-  if (!g) { g = bakeParts(build()); _geo.set(key, g) }
+  if (!g) { g = bakeParts(REALISTIC && gore ? real().goreParts(gore, build(), flags) : build()); _geo.set(key, g) }
   return g
 }
 
@@ -302,17 +304,17 @@ const plateOf = (type, isBoss) => (type === 'walker' ? '' : isBoss ? 'boss' : ty
 
 export const headGeo = (type, v) => {
   const f = { armored: type === 'armored', spitter: type === 'spitter', noJaw: !!v.noJaw }
-  return cached(`head|${f.armored ? 'A' : f.spitter ? 'S' : '-'}${f.noJaw ? 'J' : ''}`, () => headParts(f))
+  return cached(`head|${f.armored ? 'A' : f.spitter ? 'S' : '-'}${f.noJaw ? 'J' : ''}`, () => headParts(f), 'head', f)
 }
 export const bodyGeo = (type, v, isBoss) => {
   const f = { kind: bodyKind(type), ribs: !!v.ribs, plate: plateOf(type, isBoss) }
-  return cached(`body|${f.kind}|${f.ribs ? 'r' : ''}|${f.plate}`, () => bodyParts(f))
+  return cached(`body|${f.kind}|${f.ribs ? 'r' : ''}|${f.plate}`, () => bodyParts(f), 'body', f)
 }
 export const armGeo = (side, type, v) => {
   const f = { noArm: v.noArm === side, kind: type === 'armored' || type === 'screamer' ? type : '' }
-  return cached(`arm|${side}|${f.kind}|${f.noArm ? 'x' : ''}`, () => armParts(side, f))
+  return cached(`arm|${side}|${f.kind}|${f.noArm ? 'x' : ''}`, () => armParts(side, f), 'arm', { ...f, side })
 }
-export const legGeo = (type) => cached(`leg|${type === 'armored' ? 'A' : ''}`, () => legParts({ armored: type === 'armored' }))
+export const legGeo = (type) => cached(`leg|${type === 'armored' ? 'A' : ''}`, () => legParts({ armored: type === 'armored' }), 'leg', {})
 export const sacGeo = () => cached('sac', sacParts)
 export const spiderUpperGeo = (arm) => cached(`spU|${arm ? 1 : 0}`, () => spiderUpperParts(arm))
 export const spiderLowerGeo = (arm) => cached(`spL|${arm ? 1 : 0}`, () => spiderLowerParts(arm))

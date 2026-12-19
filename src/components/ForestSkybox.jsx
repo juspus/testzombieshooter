@@ -1,11 +1,14 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { registerSkyMaterial } from '../weather'
+import { REALISTIC } from '../graphics'
 
 const SKYBOX_RADIUS = 46
 const SKYBOX_HEIGHT = 70
 const TEXTURE_WIDTH = 2048
 const TEXTURE_HEIGHT = 512
+// Realistic graphics: the same painting at twice the pixels, smoothed (no stair-steps on branches or pines).
+const RES = REALISTIC ? 2 : 1
 
 const palette = {
   skyTop: '#040713',
@@ -34,6 +37,16 @@ function createRandom(seed) {
 }
 
 function drawPixelLine(ctx, x0, y0, x1, y1, color, width = 1) {
+  if (REALISTIC) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.lineTo(x1, y1)
+    ctx.stroke()
+    return
+  }
   const dx = x1 - x0
   const dy = y1 - y0
   const steps = Math.max(Math.abs(dx), Math.abs(dy), 1)
@@ -47,7 +60,32 @@ function drawPixelLine(ctx, x0, y0, x1, y1, color, width = 1) {
   }
 }
 
+// Realistic pine: drooping tiers as polygons with a ragged edge, so the silhouette has no 3 px steps.
+function drawSmoothPine(ctx, x, baseY, height, width, color, trunkColor) {
+  const tiers = Math.max(5, Math.floor(height / 24))
+  ctx.fillStyle = trunkColor
+  ctx.fillRect(x - Math.max(1.5, width / 20), baseY - height / 3, Math.max(3, width / 10), height / 3 + 40)
+  ctx.fillStyle = color
+  for (let i = 0; i < tiers; i += 1) {
+    const top = baseY - height * (i + 1) / tiers - height / tiers * 0.6
+    const bottom = baseY - height * i / tiers
+    const w = width * (1 - i / (tiers + 0.6))
+    const mid = (top + bottom) / 2
+    ctx.beginPath()
+    ctx.moveTo(x, top)
+    ctx.lineTo(x + w * 0.55, mid)
+    ctx.lineTo(x + w * 0.4, mid - 1)
+    ctx.lineTo(x + w, bottom)
+    ctx.quadraticCurveTo(x, bottom - (bottom - top) * 0.18, x - w, bottom)
+    ctx.lineTo(x - w * 0.4, mid - 1)
+    ctx.lineTo(x - w * 0.55, mid)
+    ctx.closePath()
+    ctx.fill()
+  }
+}
+
 function drawPine(ctx, x, baseY, height, width, color, trunkColor) {
+  if (REALISTIC) { drawSmoothPine(ctx, x, baseY, height, width, color, trunkColor); return }
   const tiers = Math.max(4, Math.floor(height / 30))
   ctx.fillStyle = color
 
@@ -103,11 +141,12 @@ function makeForestTexture() {
 
   const rng = createRandom(7319)
   const canvas = document.createElement('canvas')
-  canvas.width = TEXTURE_WIDTH
-  canvas.height = TEXTURE_HEIGHT
+  canvas.width = TEXTURE_WIDTH * RES
+  canvas.height = TEXTURE_HEIGHT * RES
 
   const ctx = canvas.getContext('2d')
-  ctx.imageSmoothingEnabled = false
+  ctx.imageSmoothingEnabled = REALISTIC
+  ctx.scale(RES, RES)
 
   const sky = ctx.createLinearGradient(0, 0, 0, TEXTURE_HEIGHT)
   sky.addColorStop(0, palette.skyTop)
@@ -117,9 +156,17 @@ function makeForestTexture() {
   ctx.fillRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT)
 
   // Blocky horizontal sky bands and a muted crescent moon.
-  for (let y = 0; y < TEXTURE_HEIGHT; y += 4) {
+  if (!REALISTIC) for (let y = 0; y < TEXTURE_HEIGHT; y += 4) {
     ctx.fillStyle = `rgba(0, 0, 0, ${0.05 + Math.sin(y * 0.035) * 0.025})`
     ctx.fillRect(0, y, TEXTURE_WIDTH, 4)
+  }
+  // Realistic: a pale horizon glow from the moon-lit haze, brighter than the zenith.
+  if (REALISTIC) {
+    const hz = ctx.createLinearGradient(0, 150, 0, 330)
+    hz.addColorStop(0, 'rgba(40, 58, 92, 0)')
+    hz.addColorStop(1, 'rgba(44, 62, 96, 0.38)')
+    ctx.fillStyle = hz
+    ctx.fillRect(0, 150, TEXTURE_WIDTH, 190)
   }
 
   const moonX = TEXTURE_WIDTH * 0.73
@@ -129,6 +176,53 @@ function makeForestTexture() {
   glow.addColorStop(1, 'rgba(86, 96, 108, 0)')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT)
+  if (REALISTIC) {
+    // Soft near-full moon with a bright halo.
+    const halo = ctx.createRadialGradient(moonX, moonY, 14, moonX, moonY, 90)
+    halo.addColorStop(0, 'rgba(150, 170, 200, 0.35)')
+    halo.addColorStop(1, 'rgba(150, 170, 200, 0)')
+    ctx.fillStyle = halo
+    ctx.fillRect(moonX - 100, moonY - 100, 200, 200)
+    const disc = ctx.createRadialGradient(moonX - 4, moonY - 4, 2, moonX, moonY, 18)
+    disc.addColorStop(0, '#b8c4d4')
+    disc.addColorStop(1, '#8a98ac')
+    ctx.fillStyle = disc
+    ctx.beginPath()
+    ctx.arc(moonX, moonY, 17, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(70, 84, 104, 0.35)'
+    for (const [dx, dy, r] of [[-5, 3, 4], [4, -5, 3], [5, 6, 2.5]]) {
+      ctx.beginPath(); ctx.arc(moonX + dx, moonY + dy, r, 0, Math.PI * 2); ctx.fill()
+    }
+    // Stars: many faint, a few bright, denser toward the zenith.
+    for (let i = 0; i < 520; i += 1) {
+      const sx = rng() * TEXTURE_WIDTH
+      const sy = Math.pow(rng(), 1.6) * 250
+      const b = rng()
+      const r = b > 0.97 ? 1.1 : 0.45 + b * 0.4
+      ctx.fillStyle = `rgba(${170 + b * 70}, ${185 + b * 60}, 255, ${0.25 + b * 0.55})`
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill()
+    }
+    // Soft cloud banks: stacked low-alpha radial puffs, lit faintly from the moon side.
+    for (let band = 0; band < 9; band += 1) {
+      const cy = 70 + rng() * 210
+      const cx0 = rng() * TEXTURE_WIDTH
+      for (let k = 0; k < 14; k += 1) {
+        const cx = cx0 + k * (22 + rng() * 26)
+        const rw = 40 + rng() * 70
+        const rh = 7 + rng() * 12
+        ctx.save()
+        ctx.translate(cx % TEXTURE_WIDTH, cy + Math.sin(k * 0.9) * 6)
+        ctx.scale(1, rh / rw)
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rw)
+        g.addColorStop(0, 'rgba(18, 24, 38, 0.30)')
+        g.addColorStop(1, 'rgba(18, 24, 38, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath(); ctx.arc(0, 0, rw, 0, Math.PI * 2); ctx.fill()
+        ctx.restore()
+      }
+    }
+  } else {
   ctx.fillStyle = palette.moon
   ctx.beginPath()
   ctx.arc(moonX, moonY, 18, 0, Math.PI * 2)
@@ -142,8 +236,9 @@ function makeForestTexture() {
     ctx.fillStyle = rng() < 0.78 ? '#344050' : '#4c525e'
     ctx.fillRect(Math.floor(rng() * TEXTURE_WIDTH), Math.floor(12 + rng() * 214), rng() < 0.85 ? 1 : 2, 1)
   }
+  }
 
-  for (let band = 0; band < 11; band += 1) {
+  if (!REALISTIC) for (let band = 0; band < 11; band += 1) {
     const y = 55 + rng() * 235
     const height = 4 + rng() * 11
     ctx.fillStyle = palette.cloud
@@ -196,10 +291,20 @@ function makeForestTexture() {
     }
   }
 
+  if (REALISTIC) {
+    // Low ground mist between the tree layers, matching the scene fog colour.
+    const mist = ctx.createLinearGradient(0, 300, 0, 440)
+    mist.addColorStop(0, 'rgba(14, 19, 28, 0)')
+    mist.addColorStop(0.5, 'rgba(14, 19, 28, 0.35)')
+    mist.addColorStop(1, 'rgba(14, 19, 28, 0)')
+    ctx.fillStyle = mist
+    ctx.fillRect(0, 300, TEXTURE_WIDTH, 140)
+  }
+
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.magFilter = THREE.NearestFilter
-  texture.minFilter = THREE.NearestFilter
+  texture.magFilter = REALISTIC ? THREE.LinearFilter : THREE.NearestFilter
+  texture.minFilter = REALISTIC ? THREE.LinearFilter : THREE.NearestFilter
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.ClampToEdgeWrapping
   texture.generateMipmaps = false

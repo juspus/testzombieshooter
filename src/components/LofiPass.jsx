@@ -3,8 +3,15 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { modFx } from '../modifiers'
 import { getBrightness, onBrightness } from '../brightness'
-import { lofiSize } from '../lofiSize'
+import { lofiSize, realSize } from '../lofiSize'
+import { REALISTIC, real } from '../graphics'
 
+// Realistic graphics (graphics.js) reuse this pass with a different shader and target: the scene
+// renders at the canvas's own resolution (capped, see realSize) with 4x MSAA, is presented with
+// linear filtering, and the grade is filmic instead of pixel art: wide mip bloom, slight lens
+// chromatic aberration toward the edges, per-pixel luma-weighted grain, a heavier vignette, and a
+// 1/255 dither instead of the 64-level palette. The governor scales its resolution the same way.
+//
 // Lo-fi horror final pass. The whole scene (world + viewmodel, which Gun/Knife render
 // themselves at useFrame priority 1) is drawn into a small linear render target, then
 // ONE fullscreen triangle upscales it with NEAREST filtering and applies, in a single
@@ -91,6 +98,7 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`
 
+
 // Internal height currently in use. FrameGovernor lowers it under load (400 -> 340 -> 288);
 // only the render-target size changes, the look stays the same chunky pixels.
 let _height = LOFI_HEIGHT
@@ -114,9 +122,10 @@ function makeTarget(gl) {
   const rt = new THREE.WebGLRenderTarget(2, 2, {
     type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
     minFilter: THREE.LinearMipmapLinearFilter,
-    magFilter: THREE.NearestFilter,
+    magFilter: REALISTIC ? THREE.LinearFilter : THREE.NearestFilter,
     generateMipmaps: true,
     depthBuffer: true,
+    samples: REALISTIC && gl.capabilities?.isWebGL2 ? 4 : 0,   // MSAA: the canvas's own antialias never sees the scene
   })
   return rt
 }
@@ -130,7 +139,7 @@ export default function LofiPass({ exposure = 1 }) {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
     const mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
-      fragmentShader: FRAG,
+      fragmentShader: REALISTIC ? real().FRAG_REAL : FRAG,   // realGfx.js (loaded before the scene renders)
       uniforms: {
         tScene: { value: rt.texture },
         uRes: { value: new THREE.Vector2(2, 2) },
@@ -142,6 +151,7 @@ export default function LofiPass({ exposure = 1 }) {
       depthTest: false,
       depthWrite: false,
     })
+    if (REALISTIC) real().attach(rt, mat)   // depth texture + camera uniforms for SSAO
     const mesh = new THREE.Mesh(geo, mat)
     mesh.frustumCulled = false
     const quadScene = new THREE.Scene()
@@ -174,8 +184,10 @@ export default function LofiPass({ exposure = 1 }) {
   }, [api])
 
   // Before Gun/Knife (priority 1): size + bind the target so their gl.render calls land in it.
-  useFrame(({ gl: r, size, clock }) => {
-    const { w, h } = lofiSize(_height, size.width, size.height, _size)
+  useFrame(({ gl: r, size, clock, camera }) => {
+    const { w, h } = REALISTIC
+      ? realSize(_height / LOFI_HEIGHT, size.width, size.height, r.getPixelRatio(), _size)
+      : lofiSize(_height, size.width, size.height, _size)
     const { rt, mat } = api
     if (rt.width !== w || rt.height !== h) {
       rt.setSize(w, h)
@@ -183,6 +195,7 @@ export default function LofiPass({ exposure = 1 }) {
       mat.uniforms.uAspect.value = w / h
     }
     mat.uniforms.uTime.value = clock.elapsedTime
+    if (REALISTIC) real().update(mat, camera, clock.elapsedTime)
     mat.uniforms.uTint.value = modFx.tint
     mat.uniforms.uExposure.value = baseExposure.current * modFx.exposureMul   // Blackout dims the final pass
     r.setRenderTarget(rt)

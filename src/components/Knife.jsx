@@ -5,14 +5,17 @@ import * as THREE from 'three'
 import { KNIFE_PALETTES } from '../cosmetics'
 import { registerFx, knife } from '../fxBus'
 import { viewmodelParams } from '../cameraFov'
+import { REALISTIC, real } from '../graphics'
+import StaticBake from './StaticBake'
 
 const SWING_DUR = 0.35  // seconds for full swing arc
 
-export function HuntingKnifeModel() {
+export function HuntingKnifeModel({ hand = false }) {
   const kp = KNIFE_PALETTES[useGameStore((s) => s.cosmetics?.knifeSkin)] ?? KNIFE_PALETTES.default  // cosmetic only
   // Blade material always carries emissive (black / 0 on the default skin) so every
   // skin is the same material config -> one shader program, no recompile on equip.
-  const metal  = (
+  const R = (c, m, r, role, em = '#000000', ei = 0) => <primitive object={real().gunMatReal(c, m, r, role, em, ei)} attach="material" />
+  const metal  = REALISTIC ? R(kp.color, kp.metalness, kp.roughness, 'chrome', kp.emissive, kp.emissiveIntensity) : (
     <meshStandardMaterial
       color={kp.color}
       metalness={kp.metalness}
@@ -21,10 +24,12 @@ export function HuntingKnifeModel() {
       emissiveIntensity={kp.emissiveIntensity}
     />
   )
-  const spine  = <meshStandardMaterial color="#1a1a1a" metalness={0.80} roughness={0.35} />
-  const bolster = <meshStandardMaterial color="#888888" metalness={0.85} roughness={0.25} />
-  const grip   = <meshStandardMaterial color="#2e1006" metalness={0.00} roughness={0.88} />
-  const band   = <meshStandardMaterial color="#1a1a1a" metalness={0.70} roughness={0.45} />
+  const spine  = REALISTIC ? R('#1a1a1a', 0.8, 0.35, 'dark') : <meshStandardMaterial color="#1a1a1a" metalness={0.80} roughness={0.35} />
+  const bolster = REALISTIC ? R('#888888', 0.85, 0.25, 'chrome') : <meshStandardMaterial color="#888888" metalness={0.85} roughness={0.25} />
+  const grip   = REALISTIC ? R('#2e1006', 0, 0.88, 'wood') : <meshStandardMaterial color="#2e1006" metalness={0.00} roughness={0.88} />
+  const band   = REALISTIC ? R('#1a1a1a', 0.7, 0.45, 'dark') : <meshStandardMaterial color="#1a1a1a" metalness={0.70} roughness={0.45} />
+  const glove  = REALISTIC ? R('#1a1a1b', 0.1, 0.95, 'glove') : null
+  const cloth  = REALISTIC ? R('#2c3026', 0, 1, 'cloth') : null
 
   return (
     <group>
@@ -89,6 +94,28 @@ export function HuntingKnifeModel() {
         <boxGeometry args={[0.037, 0.035, 0.020]} />
         {bolster}
       </mesh>
+      {REALISTIC && (
+        <>
+          {/* edge bevel highlight, choil, rivets */}
+          <mesh position={[0, -0.0035, -0.225]}><boxGeometry args={[0.034, 0.004, 0.36]} />{bolster}</mesh>
+          {[0.04, 0.087, 0.135].map((z) => (
+            <mesh key={z} position={[0.0175, 0.0, z]}><boxGeometry args={[0.003, 0.008, 0.008]} />{bolster}</mesh>
+          ))}
+        </>
+      )}
+      {REALISTIC && hand && (
+        <group position={[0, 0, 0.09]}>
+          <mesh position={[0, 0.0, 0]}><boxGeometry args={[0.058, 0.06, 0.1]} />{glove}</mesh>
+          {[0, 1, 2, 3].map((i) => (
+            <mesh key={i} position={[-0.03, 0.0, -0.036 + i * 0.026]}><boxGeometry args={[0.014, 0.05, 0.022]} />{glove}</mesh>
+          ))}
+          <mesh position={[0.012, 0.034, -0.03]} rotation={[0, 0, 0.3]}><boxGeometry args={[0.02, 0.02, 0.075]} />{glove}</mesh>
+          <group position={[0, -0.02, 0.07]} rotation={[0.5, -0.1, 0]}>
+            <mesh position={[0, 0, 0.03]}><boxGeometry args={[0.07, 0.07, 0.07]} />{glove}</mesh>
+            <mesh position={[0, 0, 0.2]}><boxGeometry args={[0.094, 0.094, 0.28]} />{cloth}</mesh>
+          </group>
+        </group>
+      )}
     </group>
   )
 }
@@ -96,12 +123,19 @@ export function HuntingKnifeModel() {
 export default function Knife() {
   const { camera } = useThree()
   const activeItem = useGameStore((s) => s.activeItem)
+  const skinKey = useGameStore((s) => s.cosmetics?.knifeSkin) ?? 'default'
 
+  const gl3 = useThree((st) => st.gl)
   const weaponScene = useMemo(() => {
+    if (REALISTIC) {   // same light setup as Gun.jsx (incl. an unlit point light) => the knife shares the gun's shader programs
+      const rs = real().makeWeaponSceneReal(gl3)
+      rs.add(new THREE.PointLight('#ff9900', 0, 4))
+      return rs
+    }
     const s = new THREE.Scene()
     s.add(new THREE.AmbientLight('#ffffff', 3))
     return s
-  }, [])
+  }, [gl3])
 
   const weaponCamera = useMemo(() => new THREE.PerspectiveCamera(60, 1, 0.01, 10), [])
 
@@ -152,5 +186,10 @@ export default function Knife() {
     gl.autoClear = true
   }, 1)
 
-  return createPortal(<group ref={groupRef}><HuntingKnifeModel /></group>, weaponScene)
+  return createPortal(
+    <group ref={groupRef}>
+      {REALISTIC ? <StaticBake key={skinKey}><HuntingKnifeModel hand /></StaticBake> : <HuntingKnifeModel />}
+    </group>,
+    weaponScene
+  )
 }

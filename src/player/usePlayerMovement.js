@@ -141,8 +141,8 @@ export default function usePlayerMovement(P) {
       yaw.current - prevYaw.current, pitch.current - prevPitch.current, weaponRef.current)
     prevYaw.current = yaw.current
     prevPitch.current = pitch.current
-    camera.rotation.y = yaw.current + feel.kickYaw + feel.shakeX
-    camera.rotation.x = pitch.current + feel.kickPitch + feel.shakeY
+    camera.rotation.y = yaw.current + feel.kickYaw + feel.shakeX + feel.bobYaw
+    camera.rotation.x = pitch.current + feel.kickPitch + feel.shakeY + feel.bobPitch
     camera.rotation.z = feel.bobRoll + feel.kickRoll + feel.shakeRoll
     // W5: eye height eases down to ~0.5 m while downed / bled out, back up when revived
     eyeYRef.current += ((downed ? DOWN_EYE_HEIGHT : PLAYER_HEIGHT) - eyeYRef.current) * Math.min(1, delta * 6)

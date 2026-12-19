@@ -20,3 +20,14 @@ export function lofiSize(levelHeight, screenW, screenH, out) {
   out.w = Math.max(2, Math.round(h * screenW / screenH))
   return out
 }
+
+// Realistic graphics: the canvas's own drawing-buffer size, the short side capped at REAL_CAP (1440p on a
+// big monitor is plenty with 4x MSAA), times the governor's scale (LOFI level height / 400: 1, 0.85, 0.72).
+export const REAL_CAP = 1440
+export function realSize(scale, screenW, screenH, pixelRatio, out) {
+  const bw = Math.max(2, screenW * pixelRatio), bh = Math.max(2, screenH * pixelRatio)
+  const k = Math.min(1, REAL_CAP / Math.min(bw, bh)) * scale
+  out.w = Math.max(2, Math.round(bw * k))
+  out.h = Math.max(2, Math.round(bh * k))
+  return out
+}
