@@ -3,6 +3,8 @@
 // LofiPass.jsx can read it synchronously through real()).
 import { DepthTexture, Vector4 } from 'three'
 import { rng } from './textures'
+import { feel, getReduceMotion, shake } from './cameraFeel'
+import { useGameStore } from './store'
 export * from './zombieSkin'
 export * from './gunMaterials'
 
@@ -58,16 +60,31 @@ export function attach(rt, mat) {
   rt.depthTexture = new DepthTexture(2, 2)
   mat.uniforms.tDepth = { value: rt.depthTexture }
   mat.uniforms.uCam = { value: new Vector4(0.1, 200, 1, 1) }   // near, far, P[0][0], P[1][1]
+  mat.uniforms.uHunt = { value: 0 }       // auto-exposure hunting after a shot (0..1)
+  mat.uniforms.uGlitch = { value: 0 }     // rare tracking glitch (0..1), cosmetic
 }
-export function update(mat, camera) {
+
+// Bodycam extras, all scalar state (no allocation). The glitch is a rare ~0.2 s tracking drop: never
+// in the first 3 waves (hints), never under reduce-motion, only while a wave is running.
+let _nextGlitch = 25, _glitchEnd = 0, _hit = -1
+export function update(mat, camera, time) {
   const e = camera.projectionMatrix.elements
   mat.uniforms.uCam.value.set(camera.near, camera.far, e[0] || 1, e[5] || 1)
+  mat.uniforms.uHunt.value = feel.hunt
+  const st = useGameStore.getState()
+  if (_hit !== st.hitEventId) { if (_hit >= 0) shake(0.45); _hit = st.hitEventId }   // damage jolt
+  let g = 0
+  if (st.phase === 'playing' && st.wave >= 4 && !getReduceMotion()) {
+    if (time > _nextGlitch && time > _glitchEnd) { _glitchEnd = time + 0.12 + Math.random() * 0.1; _nextGlitch = time + 35 + Math.random() * 60 }
+    if (time < _glitchEnd) g = 0.4 + 0.6 * Math.random()
+  }
+  mat.uniforms.uGlitch.value = g
 }
 
 // Realistic grade (tune here).
 const REAL = {
-  ca: 0.005, bloom: 0.45, bloomThreshold: 0.8, saturation: 0.82, contrast: 0.22, vignette: 0.5, grain: 0.05,
-  ao: 0.75, aoRadius: 0.55, sharpen: 0.4, glare: 0.12, dirt: 0.35,
+  ca: 0.014, bloom: 0.6, bloomThreshold: 0.7, saturation: 0.55, contrast: 0.3, vignette: 0.38, grain: 0.1, barrel: 0.24,
+  ao: 0.75, aoRadius: 0.55, sharpen: 0.3, dirt: 0.2,
 }
 
 export const FRAG_REAL = /* glsl */`
@@ -79,6 +96,8 @@ uniform float uAspect;
 uniform float uExposure;
 uniform float uTint;
 uniform vec4 uCam;
+uniform float uHunt;
+uniform float uGlitch;
 varying vec2 vUv;
 
 float hash(vec2 p) {
@@ -135,15 +154,24 @@ float ssao(vec2 uv, vec2 px, float z) {
 }
 
 void main() {
-  vec2 uv = vUv;
+  // Wide-angle body-cam lens: barrel distortion (samples pull inward toward the corners, so never out of range).
+  vec2 d0 = (vUv - 0.5) * vec2(uAspect, 1.0);
+  float r2 = dot(d0, d0);
+  vec2 uv = 0.5 + (vUv - 0.5) * (1.0 - ${REAL.barrel.toFixed(2)} * r2);
   vec2 d = (uv - 0.5) * vec2(uAspect, 1.0);
-  float r2 = dot(d, d);
   vec2 px = floor(vUv * uRes);
-  vec2 t = 1.0 / uRes;
+  // Tracking glitch: a horizontal band tears sideways, rare and brief.
+  float gband = 0.0;
+  if (uGlitch > 0.0) {
+    float by = fract(uTime * 3.7);
+    gband = step(abs(vUv.y - by), 0.035 + 0.05 * uGlitch);
+    uv.x += gband * (hash(vec2(floor(vUv.y * 40.0), floor(uTime * 30.0))) - 0.5) * 0.12 * uGlitch;
+  }
 
-  // Lens: chromatic aberration grows toward the corners.
-  vec2 ca = (uv - 0.5) * ${REAL.ca.toFixed(4)} * r2;
-  vec3 col = vec3(texture2D(tScene, uv + ca).r, texture2D(tScene, uv).g, texture2D(tScene, uv - ca).b);
+  // Lens: chromatic fringing grows toward the corners; the softness does too (mip bias, no extra fetch).
+  vec2 ca = (uv - 0.5) * ${REAL.ca.toFixed(4)} * r2 * (1.0 + 2.0 * uGlitch);
+  float edge = smoothstep(0.15, 1.0, r2) * 1.4;
+  vec3 col = vec3(textureLod(tScene, uv + ca, edge).r, textureLod(tScene, uv, edge).g, textureLod(tScene, uv - ca, edge).b);
 
   // Sharpen: unsharp mask against the mip chain (MSAA + linear upscale softens), clamped so HDR highlights never ring.
   vec3 soft = textureLod(tScene, uv, 1.5).rgb;
@@ -169,35 +197,38 @@ void main() {
   // Lens dirt: smudges that only show where the glow is.
   float dirt = 0.6 * vnoise(uv * vec2(uAspect, 1.0) * 5.0) + 0.4 * vnoise(uv * vec2(uAspect, 1.0) * 13.0 + 7.0);
   col += glow * (${REAL.bloom.toFixed(2)} + ${REAL.dirt.toFixed(2)} * dirt * dirt * 2.0);
-  // Anamorphic glare streak: bright pixels smear sideways (mip 2 taps along x).
-  vec3 g = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i < 2 ? i - 2 : i - 1);   // -2 -1 1 2
-    g += max(textureLod(tScene, uv + vec2(fi * 22.0 * t.x, 0.0), 3.0).rgb - vec3(1.4), 0.0) * (1.0 - abs(fi) / 3.0);
-  }
-  col += g * vec3(0.8, 0.9, 1.2) * ${REAL.glare.toFixed(2)};
-
   // Natural vignette (cos^4 falloff) before the tone curve.
-  float cv = 1.0 / (1.0 + r2 * 1.1);
-  col *= mix(1.0, cv * cv, 0.55);
+  float cv = 1.0 / (1.0 + r2 * 1.6);
+  col *= mix(1.0, cv * cv, 0.7);
 
-  gl_FragColor = vec4(col * uExposure, 1.0);
+  // Auto-exposure hunting: the sensor dips after a muzzle flash and slowly recovers.
+  gl_FragColor = vec4(col * uExposure * mix(0.85, 1.9, smoothstep(1.2, 2.2, uExposure)) * (1.0 - 0.45 * uHunt), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 
   vec3 c = gl_FragColor.rgb;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c *= mix(vec3(0.90, 0.98, 1.08), vec3(1.05, 1.0, 0.93), smoothstep(0.1, 0.65, l));   // cool shadows / warm lamplight
+  c *= vec3(0.93, 1.05, 0.84);                                                        // cheap sensor: green / yellow cast
   c = mix(vec3(l), c, ${REAL.saturation.toFixed(2)});
-  c = mix(c, vec3(l), smoothstep(0.75, 1.0, l) * 0.5);                                // highlights roll off toward white, like film
-  c += vec3(0.012, 0.018, 0.028) * (1.0 - l);                                         // faint cold shadow floor
+  c = mix(c, vec3(l), smoothstep(0.75, 1.0, l) * 0.4);
   c = mix(c, vec3(l * 1.25 + 0.05, l * 0.32, l * 0.3), uTint * 0.5);                // bloodlust red grade
+  c += vec3(0.016, 0.03, 0.018) * (1.0 - l);                                           // lifted sensor floor
+  c = max(c - 0.015, 0.0) * 1.2;                                                      // crushed blacks, blown highlights
   c = mix(c, c * c * (3.0 - 2.0 * c), ${REAL.contrast.toFixed(2)});
-  c *= mix(${REAL.vignette.toFixed(2)}, 1.0, smoothstep(1.05, 0.2, length(d)));
-  // Film grain: soft ~1.5px clumps (two scales), strongest in mid-tones and shadows, animated at 24 fps.
-  float fr = fract(floor(uTime * 24.0) * 0.618) * 913.0;
-  float n = (vnoise(px * 0.7 + fr) + vnoise(px * 1.3 + fr * 1.7) - 1.0);
-  c += n * ${REAL.grain.toFixed(3)} * (0.35 + 1.4 * l * (1.0 - l)) * (1.1 - l * 0.6);
-  c += (hash(px.yx + 7.0) - 0.5) / 255.0;                                             // dither: no banding in the fog
+  c *= mix(${REAL.vignette.toFixed(2)}, 1.0, smoothstep(1.15, 0.25, length(d)));
+  // Sensor noise at 15 fps: heavy luma noise in the shadows plus coloured chroma noise.
+  vec2 pn = floor(px * 0.5);
+  float fr = fract(floor(uTime * 15.0) * 0.618) * 913.0;
+  float n = vnoise(pn * 0.9 + fr) + vnoise(pn * 1.7 + fr * 1.7) - 1.0;
+  float sh = 1.25 - l;
+  c += n * ${REAL.grain.toFixed(3)} * sh * sh;
+  c += (vec3(hash(pn + fr), hash(pn + fr + 17.0), hash(pn + fr + 31.0)) - 0.5) * 0.05 * sh * sh;
+  // Compression: macroblock banding in the darks (8px blocks, flickering) and a faint interlace line.
+  vec2 blk = floor(px / 8.0);
+  c += (hash(blk + floor(uTime * 6.0)) - 0.5) * 0.03 * (1.0 - l) * (1.0 - l);
+  c = mix(c, floor(c * 20.0 + 0.5) / 20.0, (1.0 - l) * 0.6);
+  c *= 1.0 - 0.07 * mod(px.y, 2.0);
+  c += gband * (hash(px + fr) - 0.4) * 0.5 * uGlitch;                                // glitch band static
+  c += (hash(px.yx + 7.0) - 0.5) / 255.0;                                             // dither
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`

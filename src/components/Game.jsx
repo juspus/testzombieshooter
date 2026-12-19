@@ -80,6 +80,7 @@ if (typeof window !== 'undefined') afterReal(() => (getInitialMapId() === 'diner
 
 // Versus-only UI (rival link, mail HUD, Director screens) is its own chunk. It mounts the first time a
 // room is hosted or joined, a versus run starts or a Director match exists, then stays (like it always did).
+const BodycamOverlay = REALISTIC ? lazy(() => retryImport(afterReal(() => import('./BodycamOverlay')))) : null
 const VersusLayer = lazy(() => import('./VersusLayer'))
 function VersusMount() {
   const needed = useGameStore((s) => Boolean(s.roomCode || s.mpRole || s.runMode === 'versus' || s.versus?.active || s.director?.active))
@@ -212,6 +213,7 @@ export default function Game() {
       </Canvas>
       </SceneErrorBoundary>
 
+      {REALISTIC && BodycamOverlay && isActive && !dirFrozen && <Suspense fallback={null}><BodycamOverlay /></Suspense>}
       {isActive && !dirFrozen && <HUD />}
       </div>
       {PadPanel && <PadPanel pad={pad} />}

@@ -195,7 +195,7 @@ export default function LofiPass({ exposure = 1 }) {
       mat.uniforms.uAspect.value = w / h
     }
     mat.uniforms.uTime.value = clock.elapsedTime
-    if (REALISTIC) real().update(mat, camera)
+    if (REALISTIC) real().update(mat, camera, clock.elapsedTime)
     mat.uniforms.uTint.value = modFx.tint
     mat.uniforms.uExposure.value = baseExposure.current * modFx.exposureMul   // Blackout dims the final pass
     r.setRenderTarget(rt)

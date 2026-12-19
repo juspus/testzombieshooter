@@ -3,6 +3,8 @@
 // updateFeel() once per frame and layers `feel.*` on top of the player's aim;
 // Gun.jsx reads the sway/bob fields for the viewmodel.
 
+import { REALISTIC } from './graphics'
+
 const STORAGE_KEY = 'cabin_reduce_motion'
 
 let _reduce = null
@@ -38,11 +40,17 @@ const SWAY_GAIN = 0.55
 const SWAY_MAX = 0.07
 const SWAY_RATE = 9                  // spring-back rate (1/s)
 const TWO_PI = Math.PI * 2
+// Realistic mode = body-worn camera: a chest-clipped lens bobs, sways and jolts harder than a head.
+// Visual only (camera offsets); every part of it is zeroed by the reduce-motion setting.
+const BODY_BOB = REALISTIC ? 2.4 : 1
+const BODY_ROLL = REALISTIC ? 3 : 1
+const BODY_KICK = REALISTIC ? 1.5 : 1
 
 export const feel = {
   // camera offsets (applied by Player on top of aim)
   kickPitch: 0, kickYaw: 0, kickRoll: 0,
-  bobY: 0, bobRoll: 0,
+  bobY: 0, bobRoll: 0, bobPitch: 0, bobYaw: 0,
+  hunt: 0,                           // auto-exposure hunting: 1 right after a shot, decays (read by the realistic pass)
   // viewmodel offsets (read by Gun)
   lagX: 0, lagY: 0,                  // sway lag (screen space, radians-ish)
   gunBobX: 0, gunBobY: 0,
@@ -58,9 +66,10 @@ export function resetFeel() {
 export function kick(weapon) {
   if (getReduceMotion()) return
   const k = KICK[weapon] ?? KICK.pistol
-  feel._tPitch = Math.min(k.max, feel._tPitch + k.pitch)
-  feel._tYaw += (Math.random() * 2 - 1) * k.yaw
-  feel._tRoll += (Math.random() * 2 - 1) * k.roll
+  feel._tPitch = Math.min(k.max * BODY_KICK, feel._tPitch + k.pitch * BODY_KICK)
+  if (REALISTIC) feel.hunt = Math.min(1, feel.hunt + (weapon === 'flamethrower' ? 0.05 : 0.5))
+  feel._tYaw += (Math.random() * 2 - 1) * k.yaw * BODY_KICK
+  feel._tRoll += (Math.random() * 2 - 1) * k.roll * BODY_KICK
 }
 
 // Explosion shake impulse (0..1+). Decays in ~0.6 s; ignored under reduce-motion.
@@ -94,7 +103,7 @@ export function updateFeel(dt, speed, nominalSpeed, dYaw, dPitch, weapon) {
   }
 
   if (reduce) {
-    feel.bobY = feel.bobRoll = feel.gunBobX = feel.gunBobY = 0
+    feel.bobY = feel.bobRoll = feel.bobPitch = feel.bobYaw = feel.gunBobX = feel.gunBobY = feel.hunt = 0
     feel.kickPitch = feel.kickYaw = feel.kickRoll = 0
     feel._tPitch = feel._tYaw = feel._tRoll = 0
     feel._amp = 0
@@ -106,10 +115,23 @@ export function updateFeel(dt, speed, nominalSpeed, dYaw, dPitch, weapon) {
   feel._amp += (frac - feel._amp) * Math.min(1, dt * 10)
   feel._phase = (feel._phase + dt * TWO_PI * STEP_RATE * feel._amp) % TWO_PI
   const a = feel._amp
+  if (REALISTIC) {
+    feel.hunt *= Math.exp(-0.55 * dt)
+    feel._t = (feel._t || 0) + dt
+    const ph = feel._phase
+    const idle = 0.25 + a                                                   // breathing sway even standing still
+    feel.bobY = (Math.sin(ph * 2) * BOB_AMP_Y * a + Math.sin(feel._t * 1.3) * 0.004) * BODY_BOB
+    feel.bobRoll = Math.sin(ph) * BOB_ROLL * a * BODY_ROLL + Math.sin(feel._t * 0.7) * 0.004 * idle
+    feel.bobPitch = Math.sin(ph * 2 + 0.6) * 0.012 * a + Math.sin(feel._t * 1.1) * 0.003 * idle
+    feel.bobYaw = Math.sin(ph + 1.2) * 0.010 * a + Math.sin(feel._t * 0.9 + 2) * 0.003 * idle
+    feel.gunBobX = Math.sin(ph) * 0.008 * a
+    feel.gunBobY = -Math.abs(Math.cos(ph)) * 0.010 * a
+  } else {
   feel.bobY = Math.sin(feel._phase * 2) * BOB_AMP_Y * a      // two dips per stride
   feel.bobRoll = Math.sin(feel._phase) * BOB_ROLL * a
   feel.gunBobX = Math.sin(feel._phase) * 0.008 * a
   feel.gunBobY = -Math.abs(Math.cos(feel._phase)) * 0.010 * a
+  }
 
   // Kick: visible offset chases a decaying target
   const td = Math.exp(-(KICK[weapon]?.decay ?? 10) * dt)

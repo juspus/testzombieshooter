@@ -46,6 +46,17 @@ function boxGeo(w, h, d) {
 function bakeBox(part) {
   const g = boxGeo(part.s[0], part.s[1], part.s[2]).clone()
   g.deleteAttribute('uv')   // realistic mode re-adds world-scale skin UVs below
+  const local = REALISTIC ? g.attributes.position.array.slice() : null
+  if (REALISTIC && part.tp) {
+    // taper along local y (mean scale kept), x and z only
+    const pos = g.attributes.position, hh = part.s[1], t = part.tp
+    const a = 2 / (1 + t[0]), b = 2 / (1 + t[1])
+    for (let i = 0; i < pos.count; i++) {
+      const k = pos.getY(i) / hh + 0.5
+      pos.setX(i, pos.getX(i) * (a + (a * t[0] - a) * k))
+      pos.setZ(i, pos.getZ(i) * (b + (b * t[1] - b) * k))
+    }
+  }
   if (part.r) _q.setFromEuler(_e.set(part.r[0], part.r[1], part.r[2]))
   else _q.identity()
   g.applyMatrix4(_m.compose(_p.set(part.p[0], part.p[1], part.p[2]), _q, _one))
@@ -68,7 +79,21 @@ function bakeBox(part) {
       const key = Math.round(part.p[0] * 977 + part.p[1] * 1663 + part.p[2] * 2339 + part.s[0] * 311 + part.s[1] * 523 + part.s[2] * 709) | 0
       real().tintVertices(color, g.attributes.normal.array, g.attributes.position.array, n, key, sl === SLOT_INDEX.skin || sl === SLOT_INDEX.shirt)
     }
+    if (part.gr) real().tintGradient(color, g.attributes.position.array, n, part.p[1], part.s[1], part.gr.t, part.gr.k, part.gr.up)
+    for (let i = 0; i < color.length; i++) if (!(color[i] <= 1)) color[i] = color[i] > 1 ? 1 : 0   // never above 1 (blown-out under the flashlight / bloom) or NaN
     real().addSkinUVs(g)
+    // Soft shading: blend the flat face normals toward the box's ellipsoid normals, so a box reads as a
+    // rounded lump of flesh (no new triangles). Metal, glowing and hair-thin boxes stay crisp.
+    const sm = part.sm ?? (part.me > 0 || part.em ? 0 : Math.min(...part.s) < 0.02 ? 0.2 : 0.55)
+    if (sm > 0) {
+      const nr = g.attributes.normal, hx = part.s[0] / 2, hy = part.s[1] / 2, hz = part.s[2] / 2
+      for (let i = 0; i < n; i++) {
+        _p.set(local[i * 3] / (hx * hx), local[i * 3 + 1] / (hy * hy), local[i * 3 + 2] / (hz * hz)).normalize().applyQuaternion(_q)
+        const fx = nr.getX(i) * (1 - sm) + _p.x * sm, fy = nr.getY(i) * (1 - sm) + _p.y * sm, fz = nr.getZ(i) * (1 - sm) + _p.z * sm
+        const l = Math.hypot(fx, fy, fz) || 1
+        nr.setXYZ(i, fx / l, fy / l, fz / l)
+      }
+    }
   }
   const follow = part.em === true ? 1 : 0
   let er = 0, eg = 0, eb = 0, ea = 0
