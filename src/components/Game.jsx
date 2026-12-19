@@ -63,6 +63,7 @@ let sceneFailed = false   // the canvas tearing down fires webglcontextlost: not
 class SceneErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { failed: false } }
   static getDerivedStateFromError() { sceneFailed = true; return { failed: true } }
+  componentDidCatch(err) { console.error('[scene] failed:', err) }
   render() {
     if (!this.state.failed) return this.props.children
     return (
