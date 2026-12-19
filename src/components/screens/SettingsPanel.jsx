@@ -8,6 +8,8 @@ import { Button, SectionLabel } from '../ui'
 import { ControlSettings } from '../PauseMenu'
 import useMenuEnv from '../../menuTouch'
 import { GoogleIcon } from './shared'
+import { useSettings } from '../../settings'
+import { GFX_CHOICES } from '../../graphics'
 
 export function SettingsPanel({ user, username, onRename }) {
   const { touch } = useMenuEnv()
@@ -24,6 +26,7 @@ export function SettingsPanel({ user, username, onRename }) {
       <SectionLabel style={{ marginTop: 18 }}>Display</SectionLabel>
       <BrightnessSlider />
       <ReduceMotionToggle />
+      <GraphicsChoice />
       <SectionLabel style={{ marginTop: 18 }}>Account</SectionLabel>
       {user ? (
         <div className="ui-setting">
@@ -42,6 +45,23 @@ export function SettingsPanel({ user, username, onRename }) {
           <div className="ui-note">Keeps your progress across devices and your name on the leaderboard.</div>
         </div>
       )}
+    </div>
+  )
+}
+
+// Graphics style (graphics.js) is fixed per page load, so a change saves and reloads. This panel is
+// the start menu, so no run is lost. Auto = realistic with a mouse, retro on touch.
+const GFX_LABEL = { auto: 'Auto', realistic: 'Realistic', retro: 'Retro' }
+function GraphicsChoice() {
+  const graphics = useSettings((s) => s.graphics)
+  const setSetting = useSettings((s) => s.setSetting)
+  const next = GFX_CHOICES[(GFX_CHOICES.indexOf(graphics) + 1) % GFX_CHOICES.length]
+  return (
+    <div className="ui-setting">
+      Graphics
+      <Button size="sm" onClick={() => { setSetting('graphics', next); window.location.reload() }} style={{ minWidth: 96 }}>
+        {GFX_LABEL[graphics]}
+      </Button>
     </div>
   )
 }

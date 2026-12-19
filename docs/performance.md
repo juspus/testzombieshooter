@@ -115,3 +115,18 @@ Total: 1 shadow-casting light. Point light shadow maps are cube maps (6 render p
 - `meshBasicMaterial` skips all lighting — use it for skybox, UI planes, purely decorative non-lit geometry.
 - `scene.traverseVisible()` is called every frame for the shadow map. Every node with `castShadow=true` adds a shadow draw call. The cabin scene has ~58 `castShadow` meshes at rest (measured 2026-10-28; was 761 after a silent `Box` default regression), the diner ~35; keep zombie shadow casters at 6 per zombie.
 - The part-geometry and palette-material caches in `zombieMesh.js` (and the `bg()` cache in `Zombie.jsx`) are module-level singletons. They are never cleared. This is intentional.
+
+## Realistic graphics (2026-12-19, card r-realistic)
+
+`graphics.js` picks the style once per page load (textures and the pass target are built once). Realistic
+reuses `LofiPass.jsx` with a different shader (`realGfx.js` FRAG_REAL) and target: canvas drawing-buffer size,
+short side capped at 1440 (`realSize` in `lofiSize.js`), 4x MSAA, linear present. The governor scales it by
+level height / 400 (1, 0.85, 0.72). Textures: the 64x64 patterns are upscaled to 256 with fine grain and get a
+bump map of the same pixels; all bumped materials share one program (`customProgramCacheKey`).
+
+Gotcha found while building it: three's bump mapping normalizes a zero vector on faces seen edge-on, giving
+NaN normals; the NaN spreads through the HDR target's mips into the bloom as black screen-wide triangles and
+white blocks. `applyBump` patches the shader to fall back to the plain normal, and marks the material
+`userData.bakeSafe` so `staticMerge.js` still merges it (a patched shader is otherwise skipped: that cost
+180 draws before the flag). Same draws / programs / lights as retro at wave 8. Not measured on a real GPU:
+the full-res MSAA pass costs fill rate that the headless budget cannot see.

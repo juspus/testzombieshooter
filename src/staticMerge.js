@@ -27,6 +27,7 @@ export function materialSignature(m) {
     m.type, mapId, m.color ? m.color.getHex() : '-', m.roughness, m.metalness, m.side,
     m.emissive ? m.emissive.getHex() : '-', m.emissiveIntensity, m.opacity, m.flatShading ? 1 : 0,
     m.vertexColors ? 1 : 0, m.depthWrite ? 1 : 0, m.depthTest ? 1 : 0, m.alphaTest, m.fog ? 1 : 0,
+    m.bumpMap ? m.bumpMap.uuid : '-', m.bumpScale,
   ].join('|')
 }
 
@@ -40,7 +41,7 @@ function eligible(o) {
   if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial)) return false
   if (m.transparent || m.opacity < 1 || m.alphaTest > 0 || m.wireframe) return false
   if (m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) return false   // glow parts stay separate
-  if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) return false           // patched shader
+  if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') && !m.userData.bakeSafe) return false   // patched shader (textures.js applyBump's NaN guard is safe)
   if (o.layers.mask !== 1) return false
   return true
 }

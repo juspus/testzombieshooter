@@ -1,11 +1,12 @@
 // Model Playground  (/?models, deep link /?models&m=<id>). Mobile-first viewer
 // for every game model. Models come from ./registry.js.
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, Suspense } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { CATEGORIES, ENTRIES, getEntry } from './registry'
 import { countScene } from './sceneStats'
 import LofiPass, { LOFI_EXPOSURE } from '../components/LofiPass'
+import { RealGate } from '../graphics'
 
 const FONT = "'Courier New', Courier, monospace"
 const ACCENT = '#ff4400'
@@ -184,6 +185,7 @@ export default function ModelPlayground() {
       <div style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
         onPointerDown={onDown} onPointerUp={onUp} onDoubleClick={() => setResetNonce((n) => n + 1)}>
         <Canvas camera={{ fov: 45, near: 0.02, far: 100, position: [2, 1.5, 3] }} dpr={[1, 2]} data-testid="pg-canvas">
+          <Suspense fallback={null}><RealGate>
           <Lights preset={light} />
           <Stage key={entry.id} entry={entry} ctrl={ctrl} onStats={setStats} variant={variant} />
           <Reference entry={entry} grid={L.grid} showGrid={showGrid} showHuman={showHuman} />
@@ -191,6 +193,7 @@ export default function ModelPlayground() {
             autoRotate={turntable} autoRotateSpeed={2.2} />
           <CameraRig entry={entry} resetNonce={resetNonce} />
           {lofi && <LofiPass exposure={LOFI_EXPOSURE.cabin} />}
+          </RealGate></Suspense>
         </Canvas>
       </div>
 

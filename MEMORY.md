@@ -5,6 +5,13 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- REALISTIC GRAPHICS (2026-12-19, owner: "remake the game to be ultrarealistic"; card r-realistic). Asked first:
+  owner picked the "realistic pass" (keep engine + phones), not a photoreal asset remake or realistic gameplay.
+  Built: Graphics setting Auto / Realistic / Retro (start menu, reloads; auto = realistic with a mouse, retro on
+  touch), full-res MSAA filmic pass, 256 px bump-mapped textures, smooth skybox. Main chunk limit 162 -> 163.5
+  (was 161.9 before). Geometry is still boxes: the next real step up is models / zombie detail, gore,
+  lighting (ask before proposing; perf rules). Not checked on a real GPU or a phone set to Realistic.
+
 - NEW ICON (2026-12-11, owner supplied the image): pixel zombie head. Source `assets/icon-source.jpg`;
   `python3 scripts/gen-icons.py` writes every size to public/ (any + maskable, apple-touch, favicons).
   Old cabin `gen_icon.py` and `icon.svg` deleted.

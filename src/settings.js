@@ -2,6 +2,7 @@
 // localStorage, same try/catch style as brightness.js. Brightness itself stays in
 // brightness.js (LofiPass listens to it); the panel just reuses that module.
 import { create } from 'zustand'
+import { GFX_CHOICES } from './graphics'
 
 const STORAGE_KEY = 'cabin_settings'
 
@@ -21,6 +22,7 @@ export const DEFAULTS = {
   volume: 1,                // master volume 0..1 (key kept as `volume` so saved values carry over)
   sfxVolume: 1,             // effects bus 0..1 (everything that isn't music)
   musicVolume: 1,           // music bus 0..1 (calm drone + wave layer)
+  graphics: 'auto',         // 'auto' | 'realistic' | 'retro' (graphics.js; applies on next load)
 }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -37,6 +39,7 @@ export function sanitize(raw) {
   if (Number.isFinite(raw.volume)) o.volume = clamp(raw.volume, 0, 1)
   if (Number.isFinite(raw.sfxVolume)) o.sfxVolume = clamp(raw.sfxVolume, 0, 1)
   if (Number.isFinite(raw.musicVolume)) o.musicVolume = clamp(raw.musicVolume, 0, 1)
+  if (GFX_CHOICES.includes(raw.graphics)) o.graphics = raw.graphics
   return o
 }
 

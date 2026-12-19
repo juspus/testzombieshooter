@@ -13,6 +13,7 @@ import {
 import { modFx } from '../modifiers'
 import { texBoxProps, texPlaneProps } from '../textures'
 import StaticBake from './StaticBake'
+import { REALISTIC } from '../graphics'
 
 const WT = WALL_T
 const WH = WALL_H
@@ -89,8 +90,8 @@ function makeCheckerTexture() {
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.RepeatWrapping
   texture.repeat.set(HW * 2 / 2, HD * 2 / 2)
-  texture.magFilter = THREE.NearestFilter
-  texture.minFilter = THREE.NearestMipmapLinearFilter
+  texture.magFilter = REALISTIC ? THREE.LinearFilter : THREE.NearestFilter
+  texture.minFilter = REALISTIC ? THREE.LinearMipmapLinearFilter : THREE.NearestMipmapLinearFilter
   texture.needsUpdate = true
   return texture
 }

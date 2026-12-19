@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getTexBoxGeo, getTexture } from './textures'
+import { getTexBoxGeo, getTexture, applyBump } from './textures'
 
 // Cabin furniture as plain "parts" (boxes / cylinders with a colour), merged per
 // surface kind into ONE mesh per kind per room. Static decor therefore costs a
@@ -49,6 +49,7 @@ function material(kind) {
   else if (kind === 'flat') m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
   else if (kind === 'metal') m = new THREE.MeshStandardMaterial({ map: getTexture('metal'), vertexColors: true, roughness: 0.55, metalness: 0.45 })
   else m = new THREE.MeshStandardMaterial({ map: getTexture(kind), vertexColors: true, roughness: 0.95 })
+  if (m.map && kind !== 'web') applyBump(m, kind)   // realistic graphics only
   _mats[kind] = m
   return m
 }

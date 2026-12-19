@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { registerSkyMaterial } from '../weather'
+import { REALISTIC } from '../graphics'
 
 // Same cylinder-skybox recipe as ForestSkybox.jsx: 1 draw call, 1 scene node,
 // zero per-frame cost, no shadows. Depicts the empty highway and distant
@@ -146,8 +147,8 @@ function makeGasStationTexture() {
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.magFilter = THREE.NearestFilter
-  texture.minFilter = THREE.NearestFilter
+  texture.magFilter = REALISTIC ? THREE.LinearFilter : THREE.NearestFilter
+  texture.minFilter = REALISTIC ? THREE.LinearFilter : THREE.NearestFilter
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.ClampToEdgeWrapping
   texture.generateMipmaps = false

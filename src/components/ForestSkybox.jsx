@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { registerSkyMaterial } from '../weather'
+import { REALISTIC } from '../graphics'
 
 const SKYBOX_RADIUS = 46
 const SKYBOX_HEIGHT = 70
@@ -198,8 +199,8 @@ function makeForestTexture() {
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.magFilter = THREE.NearestFilter
-  texture.minFilter = THREE.NearestFilter
+  texture.magFilter = REALISTIC ? THREE.LinearFilter : THREE.NearestFilter
+  texture.minFilter = REALISTIC ? THREE.LinearFilter : THREE.NearestFilter
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.ClampToEdgeWrapping
   texture.generateMipmaps = false
