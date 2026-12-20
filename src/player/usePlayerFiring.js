@@ -185,8 +185,10 @@ export default function usePlayerFiring(P, requestLock) {
     const onMouseDown = (e) => {
       if (e.button !== 0) return
       if (shopOpenRef.current) return
-      if (!locked.current) { requestLock(); return }
-      if (phase !== 'playing') return
+      // The click that grabs the lock also fires. `locked` flips later, on pointerlockchange; the auto-fire
+      // loops wait for it, so this click is the one single shot.
+      if (!locked.current) requestLock()
+      if (phase !== 'playing' || pausedRef.current) return
       if (activeItemRef.current === 'knife') {
         knifeSwing()
         return
@@ -209,7 +211,7 @@ export default function usePlayerFiring(P, requestLock) {
       gl.domElement.removeEventListener('mousedown', onMouseDown)
       document.removeEventListener('mouseup', onMouseUp)
     }
-  }, [gl, phase, requestLock, shoot, knifeSwing, activeItemRef, locked, shopOpenRef, weaponRef])
+  }, [gl, phase, requestLock, shoot, knifeSwing, activeItemRef, locked, pausedRef, shopOpenRef, weaponRef])
 
   function mobileFire(delta, mobilePressed) {
     if (mobilePressed.shoot && phase === 'playing') {

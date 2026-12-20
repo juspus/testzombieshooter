@@ -9,6 +9,7 @@ import { Button } from './ui'
 import useMenuEnv from '../menuTouch'
 import { PORTRAIT_RIVAL_TOP } from '../mobileLayout'
 import { RematchButton, RESULT_TITLES, reasonText } from './VersusResult'
+import { releaseLock } from '../pointerLock'
 
 const FONT = 'Courier New, monospace'
 const STATUS_MS = 1000
@@ -155,7 +156,7 @@ function WinOverlay() {
 
   useEffect(() => {
     if (!open) return undefined
-    try { document.exitPointerLock?.() } catch { /* ignore */ }
+    releaseLock()
     useGameStore.setState({ paused: true })
     return () => useGameStore.setState({ paused: false })
   }, [open])

@@ -36,6 +36,8 @@ import { initProgression } from '../progressTracker'
 import { initRunSave } from '../runSave'
 import ProgressToasts from './ProgressToasts'
 import PauseLayer from './PauseMenu'
+import ClickToResume from './ClickToResume'
+import { LOCK_PHASES, releaseLock, setLockLost } from '../pointerLock'
 import { installWakeLock } from '../wakeLock'
 import { handleContextLost, handleContextRestored } from '../pause'
 import PerfOverlay, { PERF_ON, BENCH_ON } from './PerfOverlay'
@@ -124,12 +126,14 @@ export default function Game() {
   const isActive = phase === 'playing' || phase === 'intermission'
   const inGame = phase === 'playing' || phase === 'wave_clear' || phase === 'intermission'
 
-  // Release pointer lock only when leaving active gameplay entirely
+  // Keep the mouse captured through wave_clear (3 s between the last kill and the intermission);
+  // release it only when leaving the run entirely.
+  const keepsLock = LOCK_PHASES.has(phase)
   useEffect(() => {
-    if (!isActive && document.pointerLockElement) {
-      document.exitPointerLock?.()
-    }
-  }, [isActive])
+    if (keepsLock) return
+    releaseLock()
+    setLockLost(false)
+  }, [keepsLock])
 
   useEffect(() => installWakeLock(), [])
 
@@ -214,6 +218,7 @@ export default function Game() {
       <Screens />
       <ProgressToasts />
       <PauseLayer />
+      <ClickToResume />
       <VersusMount />
     </div>
   )

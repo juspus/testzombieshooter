@@ -4,6 +4,32 @@ import { useEffect, useRef, useCallback } from 'react'
 import { useGameStore } from '../store'
 import { getSettings } from '../settings'
 import { reloadTimeForPerks, playReloadFor, LOOK_SENSITIVITY } from './constants'
+import { pauseGame, usePauseUi } from '../pause'
+import {
+  LOCK_PHASES, lockPointer, releaseLock, registerLockTarget, consumeExpectedRelease, decideUnlock,
+  isTouchPrimary, setLockLost,
+} from '../pointerLock'
+
+// The lock went away and we did not ask for it (Esc, the browser, alt-tab): pause where the world can be
+// frozen, otherwise leave a "Click to resume" banner. See pointerLock.decideUnlock.
+function onLockLost() {
+  const st = useGameStore.getState()
+  const guest = !!st.mpConnected && st.mpRole === 'guest'
+  const action = decideUnlock({
+    expected: consumeExpectedRelease(),
+    hidden: typeof document !== 'undefined' && document.hidden,
+    touch: isTouchPrimary(),
+    phase: st.phase,
+    menuOpen: !!usePauseUi.getState().menu,
+    shopOpen: st.shopOpen,
+    paused: st.paused,
+    directorFrozen: !!(st.director?.active && st.director.role !== 'defender'),
+    guest,
+    versusLive: st.runMode === 'versus' && !!st.versus?.linked,
+  })
+  if (action === 'pause' && pauseGame()) return
+  if (action !== 'none') setLockLost(true)
+}
 
 export default function usePlayerInput(P) {
   const {
@@ -40,10 +66,10 @@ export default function usePlayerInput(P) {
   useEffect(() => { ownedWeaponsRef.current = ownedWeapons }, [ownedWeapons])
 
   const requestLock = useCallback(() => {
-    if ((phase === 'playing' || phase === 'intermission') && !shopOpenRef.current) {
-      gl.domElement.requestPointerLock()?.catch?.(() => {})
-    }
+    if (LOCK_PHASES.has(phase) && !shopOpenRef.current) lockPointer({ el: gl.domElement })
   }, [phase, gl, shopOpenRef])
+
+  useEffect(() => registerLockTarget(gl.domElement), [gl])
 
   // Sync shopOpen ref and manage pointer lock: the shop frees the cursor, and
   // closing it re-locks if we had the lock going in (never true on touch).
@@ -56,7 +82,7 @@ export default function usePlayerInput(P) {
       // Only ever set here: this re-runs when requestLock changes (phase), by
       // which point the lock is already released.
       if (locked.current) relockAfterShopRef.current = true
-      document.exitPointerLock?.()
+      releaseLock()
     } else if (relockAfterShopRef.current) {
       relockAfterShopRef.current = false
       requestLock()
@@ -66,6 +92,8 @@ export default function usePlayerInput(P) {
   useEffect(() => {
     const onLockChange = () => {
       locked.current = document.pointerLockElement === gl.domElement
+      if (locked.current) setLockLost(false)
+      else onLockLost()
     }
     const onMouseMove = (e) => {
       if (!locked.current || pausedRef.current) return

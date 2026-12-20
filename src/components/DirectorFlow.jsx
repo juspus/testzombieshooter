@@ -6,6 +6,7 @@ import { DIRECTOR } from '../director'
 import { BETWEEN_S, turnAt, score } from '../directorFlow'
 import { Button } from './ui'
 import { RematchButton, RESULT_TITLES } from './VersusResult'
+import { releaseLock } from '../pointerLock'
 
 const FONT = 'Courier New, monospace'
 const COLORS = { win: '#88cc44', lose: '#ff4444', draw: '#ffd166' }
@@ -31,7 +32,7 @@ const box = { display: 'flex', flexDirection: 'column', alignItems: 'center', ga
 const small = { fontSize: 'max(var(--ui-fs-min), 13px)', letterSpacing: 2, color: '#aaa' }
 
 function useExitLock() {
-  useEffect(() => { try { document.exitPointerLock?.() } catch { /* ignore */ } }, [])
+  useEffect(() => { releaseLock() }, [])
 }
 
 function Scoreboard({ d }) {
