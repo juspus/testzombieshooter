@@ -5,7 +5,7 @@ vi.mock('../net', () => ({ send: vi.fn() }))
 
 import { useGameStore } from '../store'
 import { send } from '../net'
-import { pauseGame, resumeGame, usePauseUi, RESUME_SECONDS } from '../pause'
+import { pauseGame, resumeGame, usePauseUi } from '../pause'
 
 describe('pause / resume', () => {
   beforeEach(() => {
@@ -24,13 +24,9 @@ describe('pause / resume', () => {
     expect(useGameStore.getState().paused).toBe(true)
   })
 
-  it('resumes after a 3-2-1 countdown', () => {
+  it('resumes at once, with no countdown', () => {
     pauseGame()
     resumeGame()
-    expect(usePauseUi.getState().menu).toBe('countdown')
-    vi.advanceTimersByTime(1000 * (RESUME_SECONDS - 1) + 10)
-    expect(useGameStore.getState().paused).toBe(true)
-    vi.advanceTimersByTime(1000)
     expect(useGameStore.getState().paused).toBe(false)
     expect(usePauseUi.getState().menu).toBe(null)
   })
