@@ -21,7 +21,7 @@ import { usePublicRoom } from '../../lateJoin'
 import { LobbyBody } from './Lobby'
 import { LockerPanel } from './Locker'
 import { SettingsPanel, UsernamePickerView } from './SettingsPanel'
-import { DuelPanel } from './lazyUi'
+import { DuelPanel, GuidePanel } from './lazyUi'
 import { GoogleIcon, getIsMobileScreen } from './shared'
 
 // Start menu: one primary action (PLAY), more ways to start (Daily, Co-op, Versus), then the
@@ -32,7 +32,7 @@ export function StartScreen({ startGame, user, username, onUsernameSet, checkout
   const [invite] = useState(() => (checkoutReturn?.openLocker ? null : consumeInvite()))
   // Seed Duel: opening `/?duel=TOKEN` shows the challenge card (null for none / a bad token)
   const [challenge, setChallenge] = useState(() => (checkoutReturn?.openLocker || invite ? null : consumeDuel()))
-  const [panel, setPanel] = useState(checkoutReturn?.openLocker ? 'locker' : invite ? 'coop' : challenge ? 'versus' : null) // null | 'versus' | 'coop' | 'loadout' | 'progress' | 'locker' | 'settings' | 'username'
+  const [panel, setPanel] = useState(checkoutReturn?.openLocker ? 'locker' : invite ? 'coop' : challenge ? 'versus' : null) // null | 'versus' | 'coop' | 'loadout' | 'progress' | 'locker' | 'guide' | 'settings' | 'username'
   // Versus panel: the mode list (null) or one mode's screen ('mail' lobby, 'duel').
   const [versusView, setVersusView] = useState(challenge ? 'duel' : null)
   useEffect(() => { if (panel === 'versus') preloadVersusUi() }, [panel])   // chunks ready before the tap that needs them
@@ -263,6 +263,12 @@ export function StartScreen({ startGame, user, username, onUsernameSet, checkout
         <SettingsPanel user={user} username={username} onRename={() => setPanel('username')} />
       </Panel>
     )
+  } else if (panel === 'guide') {
+    detail = (
+      <Suspense fallback={<Panel title="How to play" action={backAction} testid="guide-panel-loading" />}>
+        <GuidePanel action={backAction} />
+      </Suspense>
+    )
   } else if (panel === 'username') {
     detail = (
       <Panel title="Username" action={backAction}>
@@ -305,6 +311,7 @@ export function StartScreen({ startGame, user, username, onUsernameSet, checkout
           <MenuItem label="Progress" meta={`${challenges.done}/${challenges.total}`} tone={challenges.done === challenges.total ? 'ok' : null}
             active={panel === 'progress'} onClick={() => (panel === 'progress' ? closePanel() : openProgress('challenges'))} disabled={roomOpen} testid="menu-progress" />
           <MenuItem label="Locker" active={panel === 'locker'} onClick={() => togglePanel('locker')} disabled={roomOpen} testid="menu-locker" />
+          <MenuItem label="How to play" active={panel === 'guide'} onClick={() => togglePanel('guide')} disabled={roomOpen} testid="menu-guide" />
           <MenuItem label="Settings" active={panel === 'settings' || panel === 'username'} onClick={() => togglePanel('settings')} disabled={roomOpen} testid="menu-settings" />
         </nav>
       </div>

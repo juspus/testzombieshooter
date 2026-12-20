@@ -1,0 +1,37 @@
+/* How to play panel (GuidePanel.jsx, lazy chunk). */
+.guide-keys, .guide-rules { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.guide-keys > div { display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: baseline; }
+.guide-keys dt, .guide-rules dt { margin: 0; }
+.guide-keys dd, .guide-rules dd { margin: 0; color: #cfc8bc; font-size: max(var(--ui-fs-min, 11px), 13px); line-height: 1.4; }
+.guide-keys kbd {
+  display: inline-block; font-family: inherit; font-size: max(var(--ui-fs-min, 11px), 12px); letter-spacing: 1px;
+  color: #ffe9a8; border: 1px solid #5a4a2a; border-bottom-width: 2px; border-radius: 4px;
+  padding: 1px 6px; background: rgba(255, 224, 102, 0.06); white-space: nowrap;
+}
+.guide-rules dt { color: var(--ui-gold, #ffe066); font-size: max(var(--ui-fs-min, 11px), 12px); letter-spacing: 2px; text-transform: uppercase; }
+
+/* Touch layout sketch: sideways = wide view with the controls floating over it; upright = view over a pad. */
+.guide-sketch {
+  position: relative; align-self: center; height: min(150px, 36vh); max-width: 100%; aspect-ratio: 16 / 9;
+  border: 1px solid #444; border-radius: 10px; overflow: hidden; background: #10141c;
+  font-size: 11px; letter-spacing: 1px; color: #8a8478;
+}
+.guide-sketch__view { position: absolute; inset: 0; display: flex; justify-content: center; padding-top: 10px; }
+.guide-sketch__pad { position: absolute; left: 0; right: 0; bottom: 0; height: 60%; display: flex; justify-content: space-between; align-items: flex-end; padding: 8px 10px; }
+.guide-sketch__stick {
+  width: 56px; height: 56px; border-radius: 50%; border: 1px dashed #777;
+  display: flex; align-items: center; justify-content: center;
+}
+.guide-sketch__btns { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; align-items: center; justify-items: center; }
+.guide-sketch__btns span {
+  min-width: 30px; height: 24px; padding: 0 4px; border-radius: 12px; border: 1px solid #555;
+  display: flex; align-items: center; justify-content: center; color: #ddd; font-size: 11px;
+}
+.guide-sketch__btns .is-fire { grid-column: span 2; height: 34px; min-width: 60px; border-radius: 17px; background: rgba(120, 20, 8, 0.7); border-color: #a33; }
+.guide-sketch--upright { height: 260px; aspect-ratio: 2 / 3; }
+.guide-sketch--upright .guide-sketch__view { bottom: 40%; align-items: center; padding: 0; border-bottom: 1px solid #333; background: #1a2030; }
+.guide-sketch--upright .guide-sketch__pad { height: 40%; background: #0b0d12; align-items: center; padding: 6px 8px; }
+.guide-sketch--upright .guide-sketch__stick { width: 44px; height: 44px; flex: none; }
+.guide-sketch--upright .guide-sketch__btns { grid-template-columns: repeat(2, auto); }
+.guide-sketch--upright .guide-sketch__btns .is-fire { grid-column: span 2; min-width: 50px; }
+@media (max-width: 520px) { .guide-keys > div { grid-template-columns: 84px 1fr; gap: 8px; } }
