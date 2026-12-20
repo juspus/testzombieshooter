@@ -6,6 +6,7 @@ vi.mock('../net', () => ({ send: vi.fn() }))
 import { useGameStore } from '../store'
 import { send } from '../net'
 import { pauseGame, resumeGame, usePauseUi, RESUME_SECONDS } from '../pause'
+import { registerLockTarget, usePointerLockUi, _resetPointerLock } from '../pointerLock'
 
 describe('pause / resume', () => {
   beforeEach(() => {
@@ -46,5 +47,19 @@ describe('pause / resume', () => {
     useGameStore.setState({ mpRole: 'host', mpConnected: true })
     pauseGame()
     expect(send).toHaveBeenCalledWith('game_event', { event: 'pause', data: {} })
+  })
+
+  it('resume asks for the pointer lock; the banner shows if it did not stick', async () => {
+    _resetPointerLock()
+    const el = { requestPointerLock: vi.fn(() => Promise.resolve()) }
+    const unreg = registerLockTarget(el)
+    pauseGame()
+    resumeGame()
+    expect(el.requestPointerLock).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1000 * RESUME_SECONDS + 10)
+    // jsdom never reports a lock, so the countdown's end leaves the banner flag.
+    expect(usePointerLockUi.getState().lost).toBe(true)
+    unreg()
+    _resetPointerLock()
   })
 })

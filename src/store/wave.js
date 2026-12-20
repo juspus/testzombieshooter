@@ -6,7 +6,7 @@ import { rollModifier, modifiedZombieCount } from '../modifiers'
 import { DIRECTOR, waveBudget } from '../director'
 import { playerCollisionWalls, allWallSegments, activeSpawnClusters, intermissionForWave, zombiesForWave, speedForWave, dirDefending, dirWindowOpen } from './shared'
 import { spawnZombies } from './spawns'
-import { WAVE_REWARD, buildWaveBonusSummary } from './economy'
+import { WAVE_REWARD, SHOP_CLOSED, buildWaveBonusSummary } from './economy'
 import { countPlanks } from './building'
 import { cancelLastKillFx } from './combat'
 
@@ -64,7 +64,7 @@ export const createWaveSlice = (set, get) => ({
       phase: 'intermission',
       // Kill money (base + headshot / knife bonus) was already paid on each kill.
       money: money + WAVE_REWARD + (lastWaveBonuses?.total ?? 0),
-      shopOpen: false,
+      ...SHOP_CLOSED,
       walls,
       wave,
       waveModifier,
@@ -148,7 +148,7 @@ export const createWaveSlice = (set, get) => ({
         const cap = Math.min(25, all.length)
         set({
           phase: 'playing',
-          shopOpen: false,
+          ...SHOP_CLOSED,
           intermissionLeft: 0,
           zombies: all.slice(0, cap),
           pendingSpawns: all.slice(cap),

@@ -8,6 +8,8 @@ import { useGameStore } from './store'
 import { send } from './net'
 import { setAudioHold } from './sounds'
 import { resetMobileInput } from './mobileInput'
+import { isFullShop, isPanelShop } from './shopMode'
+import { releaseLock, lockPointer, setLockLost, isTouchPrimary, RESUME_RETRY_MS } from './pointerLock'
 
 // Touch-only inputs that Player.jsx reads (kept out of mobileInput.js: another agent owns it).
 export const lifecycleInput = { skipHeld: false }
@@ -49,12 +51,13 @@ export function pauseGame(local = false) {
   const guest = coopLive(st) && st.mpRole === 'guest'
   if (guest && !local) return false
   clearTimer()
+  if (isPanelShop(st)) useGameStore.getState().closeShop()   // the side panel never stays open behind the pause menu
   if (!st.paused && (local || !versusLive(st))) {
     useGameStore.setState({ paused: true })
     if (coopLive(st) && !guest) send('game_event', { event: 'pause', data: {} })
   }
   dropInputs()
-  try { document.exitPointerLock?.() } catch { /* ignore */ }
+  releaseLock()
   ui({ menu: 'pause', count: 0 })
   return true
 }
@@ -67,12 +70,29 @@ function finishResume() {
     useGameStore.setState({ paused: false })
     if (coopLive(st) && st.mpRole === 'host') send('game_event', { event: 'resume', data: {} })
   }
+  // The re-lock at the RESUME click did not stick (Chrome refuses for ~1 s after Esc): say what to click.
+  if (typeof document !== 'undefined' && !document.pointerLockElement && !isTouchPrimary()) setLockLost(true)
+}
+
+// The click / key that resumes is the user gesture a pointer lock needs: take the mouse back right away
+// (the countdown runs with it captured). A refusal is retried once; if that fails too, finishResume
+// leaves the "Click to resume" banner.
+function relockForResume() {
+  lockPointer({
+    retryMs: RESUME_RETRY_MS,
+    shouldRetry: () => {
+      const st = useGameStore.getState()
+      const menu = usePauseUi.getState().menu
+      return isActivePhase(st.phase) && !isFullShop(st) && menu !== 'pause' && menu !== 'settings'
+    },
+  })
 }
 
 // Resume with a 3-2-1 countdown (world stays frozen until it ends).
 export function resumeGame() {
   if (usePauseUi.getState().menu === 'countdown') return
   clearTimer()
+  relockForResume()
   if (!useGameStore.getState().paused) { ui({ menu: null, count: 0 }); return }   // versus: nothing was frozen
   let n = RESUME_SECONDS
   ui({ menu: 'countdown', count: n })
@@ -127,7 +147,7 @@ export function installLifecycle() {
     const st = useGameStore.getState()
     const menu = usePauseUi.getState().menu
     if (menu === 'pause') resumeGame()
-    else if (!menu && !st.shopOpen) pauseGame()
+    else if (!menu && !isFullShop(st)) pauseGame()
   }
   document.addEventListener('visibilitychange', onVis)
   window.addEventListener('pagehide', onHide)

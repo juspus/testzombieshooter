@@ -49,15 +49,34 @@ export function buildWaveBonusSummary({ wave, waveKills, waveHeadshots, waveKnif
   }
 }
 
+// What every "close the shop" reset spreads into its setState (wave / run / director / net resets).
+export const SHOP_CLOSED = { shopOpen: false, shopMode: null }
+
 // Money and the shop: state, openShop / closeShop, buyItem, the supply-chest proximity flag.
 export const createEconomySlice = (set, get) => ({
   money: 10,
 
   shopOpen: false,
+  shopMode: null,       // 'panel' (desktop side panel, keeps pointer lock) | 'full' (overlay) | null
+  shopTab: 'weapons',   // 'weapons' | 'armor' | 'perks' (src/shopRows.js SHOP_TABS); kept between opens
+  shopSel: 0,           // highlighted row of the current tab (keyboard)
+  shopFlash: null,      // { n, text, ok } last quick-buy result; n counts up so a repeat re-triggers the HUD flash
   nearChest: false,
 
-  openShop: () => { if (!isSelfDowned(get())) set({ shopOpen: true }) },
-  closeShop: () => set({ shopOpen: false }),
+  openShop: (mode = 'full') => { if (!isSelfDowned(get())) set({ shopOpen: true, shopMode: mode, shopSel: 0 }) },
+  closeShop: () => set({ ...SHOP_CLOSED }),
+  setShopTab: (tab) => set({ shopTab: tab, shopSel: 0 }),
+  setShopSel: (i) => set({ shopSel: i }),
+  moveShopSel: (d, n) => set((s) => ({ shopSel: n > 0 ? (((s.shopSel + d) % n) + n) % n : 0 })),
+
+  // Tap-E quick ammo: one ammo pack, no menu. 'ok' | 'broke' ('full' is reserved: ammo packs have no
+  // reserve cap today, buyItem only fails on money).
+  buyAmmoQuick: () => {
+    const ok = get().buyItem('ammo_pack')
+    const result = ok ? 'ok' : 'broke'
+    set((s) => ({ shopFlash: { n: (s.shopFlash?.n ?? 0) + 1, text: ok ? '+AMMO' : 'NO MONEY', ok } }))
+    return result
+  },
 
   buyItem: (itemId) => {
     const { money, weapon, reserveBullets, perks, ownedWeapons } = get()

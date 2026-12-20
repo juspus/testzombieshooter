@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGameStore } from '../store'
+import { SHOP_CLOSED } from '../store/economy'
 import { send, onMessage } from '../net'
 import { getZombiePositions, applyRemoteZombiePositions } from './Zombie'
 import { pushRemotePlayerSample } from './RemotePlayer'
@@ -267,7 +268,7 @@ function applyRemoteEvent(event, data) {
     case 'wave_start':
       useGameStore.setState({
         phase: 'playing',
-        shopOpen: false,
+        ...SHOP_CLOSED,
         zombies: data.zombies,
         pendingSpawns: data.pendingSpawns,
         nextId: data.nextId,

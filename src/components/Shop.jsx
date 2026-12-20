@@ -1,75 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { GRENADE } from '../grenades'
-import { useGameStore, AK_COST, AK_CLIP, DEAGLE_COST, DEAGLE_CLIP, SHOTGUN_COST, SHOTGUN_CLIP, AMMO_PACK_COST, AMMO_PACK_AMOUNT, DEEP_POCKETS_AMMO_PACK_AMOUNT, PERK_COSTS, STRONG_PLANK_COST, CALIBER_LABELS, FLAMETHROWER_COST, FLAMETHROWER_START_AMMO, FLAMETHROWER_AMMO_PACK_COST, FLAMETHROWER_AMMO_PACK_AMOUNT, FLAME_DPS, BANDAGE_COST, BANDAGE_HEAL, HELMET_DEFS, BODY_ARMOR_DEFS } from '../store'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useGameStore } from '../store'
+import { Tabs } from './ui'
+import { SHOP_TABS, SHOP_TAB_LABELS, buildShopRows, buyRow } from '../shopRows'
 
-const ITEMS = [
-  {
-    id: 'ak47',
-    name: 'AK-47',
-    desc: `${CALIBER_LABELS.ak47} · auto · ${AK_CLIP} rds`,
-    price: AK_COST,
-    oneTime: true,
-  },
-  {
-    id: 'deagle',
-    name: 'Desert Eagle',
-    desc: `${CALIBER_LABELS.deagle} · 1-shot kill · ${DEAGLE_CLIP} rds`,
-    price: DEAGLE_COST,
-    oneTime: true,
-  },
-  {
-    id: 'shotgun',
-    name: 'Pump Shotgun',
-    desc: `${CALIBER_LABELS.shotgun} · spread · ${SHOTGUN_CLIP} shells`,
-    price: SHOTGUN_COST,
-    oneTime: true,
-  },
-  {
-    id: 'flamethrower',
-    name: 'Flamethrower',
-    desc: `${CALIBER_LABELS.flamethrower} · burn · ${FLAMETHROWER_START_AMMO} fuel`,
-    price: FLAMETHROWER_COST,
-    oneTime: true,
-  },
-  {
-    id: 'ammo_pack',
-    name: 'Ammo Pack',
-    desc: (perks, weapon) => weapon === 'flamethrower'
-      ? `+${FLAMETHROWER_AMMO_PACK_AMOUNT} fuel`
-      : `${CALIBER_LABELS[weapon]} · +${perks.deep_pockets ? DEEP_POCKETS_AMMO_PACK_AMOUNT : AMMO_PACK_AMOUNT}`,
-    price: (perks, weapon) => weapon === 'flamethrower' ? FLAMETHROWER_AMMO_PACK_COST : AMMO_PACK_COST,
-    oneTime: false,
-  },
-  {
-    id: 'grenade',
-    name: 'Frag Grenade',
-    desc: `G · throw · max ${GRENADE.MAX}`,
-    price: GRENADE.COST,
-    oneTime: false,
-  },
-  {
-    id: 'bandage',
-    name: 'Bandage',
-    desc: `+${BANDAGE_HEAL} HP`,
-    price: BANDAGE_COST,
-    oneTime: false,
-    heal: true,
-  },
-]
-
-const HELMETS = Object.entries(HELMET_DEFS).map(([id, def]) => ({
-  id,
-  name: def.label,
-  desc: `+${def.hp} HP${def.visionLimit ? ' · narrow view' : ''}`,
-  price: def.cost,
-}))
-
-const BODY_ARMORS = Object.entries(BODY_ARMOR_DEFS).map(([id, def]) => ({
-  id,
-  name: def.label,
-  desc: `+${def.hp} HP${def.speedMultiplier ? ` · ${Math.round(def.speedMultiplier * 100)}% speed` : ''}`,
-  price: def.cost,
-}))
+const TAB_DEFS = SHOP_TABS.map((id) => ({ id, label: SHOP_TAB_LABELS[id] }))
+const MARKED = ['active', 'equipped']                  // statuses that get the diamond
+const NO_PRICE = ['owned', 'active', 'equipped']       // price column shows a dash
+const DIMMABLE_EXEMPT = ['owned', 'active', 'equipped', 'toggleOn', 'toggleOff', 'buy']
 
 function getIsMobileShop() {
   if (typeof window === 'undefined') return false
@@ -79,54 +16,36 @@ function getIsMobileShop() {
   return Boolean(coarsePointer || (touchPoints && mobileSized))
 }
 
-const PERKS = [
-  {
-    id: 'fast_hands',
-    name: 'Fast Hands',
-    desc: 'Reload −33%',
-    price: PERK_COSTS.fast_hands,
-  },
-  {
-    id: 'deep_pockets',
-    name: 'Deep Pockets',
-    desc: `Ammo packs +${DEEP_POCKETS_AMMO_PACK_AMOUNT}`,
-    price: PERK_COSTS.deep_pockets,
-  },
-  {
-    id: 'iron_sights',
-    name: 'Iron Sights',
-    desc: 'Easier headshots',
-    price: PERK_COSTS.iron_sights,
-  },
-  {
-    id: 'runners_breath',
-    name: "Runner's Breath",
-    desc: 'Speed +15%',
-    price: PERK_COSTS.runners_breath,
-  },
-  {
-    id: 'carpenter',
-    name: 'Carpenter',
-    desc: 'Boarding −35% time',
-    price: PERK_COSTS.carpenter,
-  },
-  {
-    id: 'knife_mastery',
-    name: 'Knife Mastery',
-    desc: 'Reach + recovery',
-    price: PERK_COSTS.knife_mastery,
-  },
-]
+
+function nameColor(row) {
+  if (MARKED.includes(row.status)) return '#4a8a2a'
+  if (row.status === 'owned') return row.kind === 'perk' ? '#4a8a2a' : '#6aaa4a'
+  if (row.status === 'toggleOn') return '#aaccee'
+  return '#ddd'
+}
+
+function priceColor(row) {
+  if (row.status === 'full') return '#6aaa4a'
+  if (row.status === 'broke') return '#884422'
+  if (row.status === 'toggleOn') return '#778899'
+  return '#ffe066'
+}
+
+const BUTTON_LABEL = { active: 'ACTIVE', owned: 'OWNED', equipped: 'EQUIPPED', full: 'FULL', toggleOn: 'DISABLE', toggleOff: 'ENABLE' }
 
 export default function Shop() {
   const [isMobile, setIsMobile] = useState(getIsMobileShop)
   const shopOpen = useGameStore((s) => s.shopOpen)
+  const shopMode = useGameStore((s) => s.shopMode)
+  const shopTab = useGameStore((s) => s.shopTab)
+  const setShopTab = useGameStore((s) => s.setShopTab)
   const closeShop = useGameStore((s) => s.closeShop)
   const buyItem = useGameStore((s) => s.buyItem)
   const buyPerk = useGameStore((s) => s.buyPerk)
   const buyBandage = useGameStore((s) => s.buyBandage)
   const buyHelmet = useGameStore((s) => s.buyHelmet)
   const buyBodyArmor = useGameStore((s) => s.buyBodyArmor)
+  const toggleStrongPlanksMode = useGameStore((s) => s.toggleStrongPlanksMode)
   const money = useGameStore((s) => s.money)
   const weapon = useGameStore((s) => s.weapon)
   const ownedWeapons = useGameStore((s) => s.ownedWeapons)
@@ -137,7 +56,18 @@ export default function Shop() {
   const bodyArmor = useGameStore((s) => s.bodyArmor)
   const grenades = useGameStore((s) => s.grenades)
   const strongPlanksMode = useGameStore((s) => s.strongPlanksMode)
-  const toggleStrongPlanksMode = useGameStore((s) => s.toggleStrongPlanksMode)
+
+  // The desktop side panel (shopMode 'panel') replaces this overlay; everything else is the full overlay.
+  const visible = shopOpen && shopMode !== 'panel'
+
+  const actions = useMemo(
+    () => ({ buyItem, buyBandage, buyHelmet, buyBodyArmor, buyPerk, toggleStrongPlanksMode }),
+    [buyItem, buyBandage, buyHelmet, buyBodyArmor, buyPerk, toggleStrongPlanksMode],
+  )
+  const rows = useMemo(
+    () => buildShopRows(shopTab, { money, weapon, ownedWeapons, perks, hp, maxHp, helmet, bodyArmor, grenades, strongPlanksMode }),
+    [shopTab, money, weapon, ownedWeapons, perks, hp, maxHp, helmet, bodyArmor, grenades, strongPlanksMode],
+  )
 
   useEffect(() => {
     const update = () => setIsMobile(getIsMobileShop())
@@ -157,9 +87,9 @@ export default function Shop() {
   const downAtRef = useRef(0)   // last pointerdown on the panel since it opened (0 = none)
   useLayoutEffect(() => {
     downAtRef.current = 0
-    if (shopOpen) openedAtRef.current = performance.now()
+    if (visible) openedAtRef.current = performance.now()
     else openedAtRef.current = Infinity
-  }, [shopOpen])
+  }, [visible])
 
   // Always render so iOS never needs to create a new GPU compositing layer
   // when the shop opens — layer creation on top of the WebGL canvas can blank it.
@@ -178,7 +108,7 @@ export default function Shop() {
 
   return (
     <div
-      style={{ ...overlayStyle, opacity: shopOpen ? 1 : 0, pointerEvents: shopOpen ? 'auto' : 'none' }}
+      style={{ ...overlayStyle, opacity: visible ? 1 : 0, pointerEvents: visible ? 'auto' : 'none' }}
       onClick={(e) => { if (e.target === e.currentTarget && performance.now() - openedAtRef.current > 500) closeShop() }}
     >
       <div
@@ -203,152 +133,38 @@ export default function Shop() {
           {isMobile && <button type="button" aria-label="Close" style={styles.closeBtn} onClick={closeShop}>×</button>}
         </div>
 
-        <div style={styles.divider} />
+        <Tabs tabs={TAB_DEFS} value={shopTab} onChange={setShopTab} />
 
         <div style={styles.list}>
-          {ITEMS.map((item) => {
-            const owned = item.oneTime && ownedWeapons.includes(item.id)
-            const isActive = item.oneTime && weapon === item.id
-            const atFullHp = (item.heal && hp >= maxHp) || (item.id === 'grenade' && grenades >= GRENADE.MAX)
-            const price = typeof item.price === 'function' ? item.price(perks, weapon) : item.price
-            const canAfford = money >= price
-            const disabled = owned || !canAfford || atFullHp
+          {rows.map((row, i) => {
+            const dim = row.disabled && !DIMMABLE_EXEMPT.includes(row.status)
+            const section = row.section && row.section !== rows[i - 1]?.section ? row.section : null
             return (
-              <div key={item.id} style={{ ...rowStyle, opacity: disabled && !owned ? 0.45 : 1 }}>
-                <div style={styles.rowLeft}>
-                  <span style={{ ...rowNameStyle, color: isActive ? '#4a8a2a' : owned ? '#6aaa4a' : '#ddd' }}>
-                    {item.name}{isActive ? ' ◆' : ''}
-                  </span>
-                  <span style={rowDescStyle}>{typeof item.desc === 'function' ? item.desc(perks, weapon) : item.desc}</span>
-                </div>
-                <div style={rowRightStyle}>
-                  <span style={{ ...rowPriceStyle, color: (canAfford || owned) && !atFullHp ? '#ffe066' : atFullHp ? '#6aaa4a' : '#884422' }}>
-                    {owned ? '—' : `€${price.toFixed(2)}`}
-                  </span>
-                  <button
-                    style={{ ...btnStyle, ...(owned || atFullHp ? styles.btnOwned : !canAfford ? styles.btnCant : styles.btnBuy) }}
-                    disabled={disabled}
-                    onClick={() => item.heal ? buyBandage() : buyItem(item.id)}
-                  >
-                    {isActive ? 'ACTIVE' : owned ? 'OWNED' : atFullHp ? 'FULL' : 'BUY'}
-                  </button>
+              <div key={row.kind + row.id}>
+                {section && <div style={styles.sectionLabel}>{section}</div>}
+                <div style={{ ...rowStyle, opacity: dim ? 0.45 : 1 }}>
+                  <div style={styles.rowLeft}>
+                    <span style={{ ...rowNameStyle, color: nameColor(row) }}>
+                      {row.name}{MARKED.includes(row.status) ? ' ◆' : ''}
+                    </span>
+                    <span style={rowDescStyle}>{row.desc}</span>
+                  </div>
+                  <div style={rowRightStyle}>
+                    <span style={{ ...rowPriceStyle, color: priceColor(row) }}>
+                      {NO_PRICE.includes(row.status) ? '—' : row.status === 'toggleOn' ? 'ACTIVE' : `€${row.price.toFixed(2)}`}
+                    </span>
+                    <button
+                      style={{ ...btnStyle, ...(['owned', 'active', 'equipped', 'full'].includes(row.status) ? styles.btnOwned : row.status === 'broke' ? styles.btnCant : row.status === 'toggleOn' ? styles.btnStrong : styles.btnBuy) }}
+                      disabled={row.disabled}
+                      onClick={() => buyRow(row, actions)}
+                    >
+                      {BUTTON_LABEL[row.status] ?? 'BUY'}
+                    </button>
+                  </div>
                 </div>
               </div>
             )
           })}
-
-          <div style={styles.divider} />
-
-          <div style={styles.sectionLabel}>HEAD ARMOR</div>
-          {HELMETS.map((armor) => {
-            const equipped = helmet === armor.id
-            const canAfford = money >= armor.price
-            const disabled = equipped || !canAfford
-            return (
-              <div key={armor.id} style={{ ...rowStyle, opacity: disabled && !equipped ? 0.45 : 1 }}>
-                <div style={styles.rowLeft}>
-                  <span style={{ ...rowNameStyle, color: equipped ? '#4a8a2a' : '#ddd' }}>
-                    {armor.name}{equipped ? ' ◆' : ''}
-                  </span>
-                  <span style={rowDescStyle}>{armor.desc}</span>
-                </div>
-                <div style={rowRightStyle}>
-                  <span style={{ ...rowPriceStyle, color: canAfford || equipped ? '#ffe066' : '#884422' }}>
-                    {equipped ? '—' : `€${armor.price.toFixed(2)}`}
-                  </span>
-                  <button
-                    style={{ ...btnStyle, ...(equipped ? styles.btnOwned : !canAfford ? styles.btnCant : styles.btnBuy) }}
-                    disabled={disabled}
-                    onClick={() => buyHelmet(armor.id)}
-                  >
-                    {equipped ? 'EQUIPPED' : 'BUY'}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-
-          <div style={styles.divider} />
-
-          <div style={styles.sectionLabel}>BODY ARMOR</div>
-          {BODY_ARMORS.map((armor) => {
-            const equipped = bodyArmor === armor.id
-            const canAfford = money >= armor.price
-            const disabled = equipped || !canAfford
-            return (
-              <div key={armor.id} style={{ ...rowStyle, opacity: disabled && !equipped ? 0.45 : 1 }}>
-                <div style={styles.rowLeft}>
-                  <span style={{ ...rowNameStyle, color: equipped ? '#4a8a2a' : '#ddd' }}>
-                    {armor.name}{equipped ? ' ◆' : ''}
-                  </span>
-                  <span style={rowDescStyle}>{armor.desc}</span>
-                </div>
-                <div style={rowRightStyle}>
-                  <span style={{ ...rowPriceStyle, color: canAfford || equipped ? '#ffe066' : '#884422' }}>
-                    {equipped ? '—' : `€${armor.price.toFixed(2)}`}
-                  </span>
-                  <button
-                    style={{ ...btnStyle, ...(equipped ? styles.btnOwned : !canAfford ? styles.btnCant : styles.btnBuy) }}
-                    disabled={disabled}
-                    onClick={() => buyBodyArmor(armor.id)}
-                  >
-                    {equipped ? 'EQUIPPED' : 'BUY'}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-
-          <div style={styles.divider} />
-
-          <div style={styles.sectionLabel}>PERKS</div>
-          {PERKS.map((perk) => {
-            const owned = perks[perk.id]
-            const canAfford = money >= perk.price
-            const disabled = owned || !canAfford
-            return (
-              <div key={perk.id} style={{ ...rowStyle, opacity: disabled && !owned ? 0.45 : 1 }}>
-                <div style={styles.rowLeft}>
-                  <span style={{ ...rowNameStyle, color: owned ? '#4a8a2a' : '#ddd' }}>{perk.name}</span>
-                  <span style={rowDescStyle}>{perk.desc}</span>
-                </div>
-                <div style={rowRightStyle}>
-                  <span style={{ ...rowPriceStyle, color: canAfford || owned ? '#ffe066' : '#884422' }}>
-                    {owned ? '—' : `€${perk.price.toFixed(2)}`}
-                  </span>
-                  <button
-                    style={{ ...btnStyle, ...(owned ? styles.btnOwned : !canAfford ? styles.btnCant : styles.btnBuy) }}
-                    disabled={disabled}
-                    onClick={() => buyPerk(perk.id)}
-                  >
-                    {owned ? 'OWNED' : 'BUY'}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-
-          <div style={styles.divider} />
-          {/* Strong Planks toggle */}
-          <div style={rowStyle}>
-            <div style={styles.rowLeft}>
-              <span style={{ ...rowNameStyle, color: strongPlanksMode ? '#aaccee' : '#ddd' }}>Strong Planks</span>
-              <span style={rowDescStyle}>
-                €{STRONG_PLANK_COST.toFixed(2)}/plank · 20 hits
-              </span>
-            </div>
-            <div style={rowRightStyle}>
-              <span style={{ ...rowPriceStyle, color: strongPlanksMode ? '#778899' : '#ffe066' }}>
-                {strongPlanksMode ? 'ACTIVE' : `€${STRONG_PLANK_COST.toFixed(2)}`}
-              </span>
-              <button
-                style={{ ...btnStyle, ...(strongPlanksMode ? styles.btnStrong : styles.btnBuy) }}
-                onClick={toggleStrongPlanksMode}
-              >
-                {strongPlanksMode ? 'DISABLE' : 'ENABLE'}
-              </button>
-            </div>
-          </div>
         </div>
 
         <div style={styles.divider} />

@@ -10,6 +10,8 @@ import { updateMachines } from '../machineInput'
 import { getRemotePlayerPos } from '../components/RemotePlayer'
 import { otherRole, inReviveRange, stepRevive } from '../coopDown'
 import { reportRevive } from '../coopRuntime'
+import { isPanelShop, classifyPress } from '../shopMode'
+import { preloadShopRows } from '../shopPanelActions'
 import {
   DOOR_DEFS,
   DOOR_REACH_SQ,
@@ -23,7 +25,7 @@ import {
 } from './constants'
 
 export default function usePlayerInteraction(P) {
-  const { camera, phase, windowPlanksRef, shopOpenRef, reviveNearRef, nearChestRef, perksRef, keys } = P
+  const { camera, phase, windowPlanksRef, shopOpenRef, chestPressRef, reviveNearRef, nearChestRef, perksRef, keys } = P
 
   const addPlank = useGameStore((s) => s.addPlank)
   const upgradePlanks = useGameStore((s) => s.upgradePlanks)
@@ -33,6 +35,8 @@ export default function usePlayerInteraction(P) {
   const setSkipProgress = useGameStore((s) => s.setSkipProgress)
 
   const setNearChest = useGameStore((s) => s.setNearChest)
+  const openShop = useGameStore((s) => s.openShop)
+  const closeShop = useGameStore((s) => s.closeShop)
 
   const windowPlankStrong = useGameStore((s) => s.windowPlankStrong)
   const strongPlanksMode = useGameStore((s) => s.strongPlanksMode)
@@ -48,6 +52,7 @@ export default function usePlayerInteraction(P) {
   const doorCooldownRef = useRef(0)
   const skipTimerRef = useRef(0)
 
+  const chestHeldRef = useRef(0)      // ms E has been held at the chest, in clamped frame time
   const reviveProgRef = useRef(0)
   const reviveSentRef = useRef(0)
 
@@ -63,6 +68,11 @@ export default function usePlayerInteraction(P) {
       if (near !== nearChestRef.current) {
         nearChestRef.current = near
         setNearChest(near)
+        if (near) preloadShopRows()   // the rows chunk loads while the player walks up
+        else {
+          chestPressRef.current = 0   // walked off with E down: no tap / hold
+          if (isPanelShop(useGameStore.getState())) closeShop()   // the side panel closes when you leave the chest
+        }
       }
     }
 
@@ -104,6 +114,22 @@ export default function usePlayerInteraction(P) {
       }
     }
     const interactFree = !downed && !reviveNearRef.current
+
+    // Desktop chest: E held past the hold time opens the side panel (the tap is resolved on keyup in
+    // usePlayerInput). Reviving / going down cancels it.
+    // The hold is timed in game time (clamped delta), not wall clock: a stalled frame must not turn a tap into
+    // a hold before the keyup is handled. The keyup (usePlayerInput) times the tap with the event's own clock.
+    if (chestPressRef.current) {
+      if (!interactFree || !keys.current['KeyE']) { chestPressRef.current = 0; chestHeldRef.current = 0 }
+      else {
+        chestHeldRef.current += delta * 1000
+        if (classifyPress(0, chestHeldRef.current, false) === 'hold') {
+          chestPressRef.current = 0
+          chestHeldRef.current = 0
+          openShop('panel')
+        }
+      }
+    } else if (chestHeldRef.current) chestHeldRef.current = 0
 
     // Wave 3 Mystery Box / Upgrade Bench: hold-E interaction + bench timer.
     {

@@ -10,6 +10,7 @@
 //                   coop_sync { coop }                  periodic snapshot (bleed timers / revive ring)
 // A wipe (both players not standing) ends the run through the existing `die` flow.
 import { useGameStore, setSelfZeroHook } from './store'
+import { SHOP_CLOSED } from './store/economy'
 import { send, isConnected } from './net'
 import { track } from './analytics'
 import * as C from './coopDown'
@@ -37,7 +38,7 @@ export function applyEvent(ev) {
     // Limited to the sidearm: pistol if carried (upgrade flag stays on the weapon), else what's in hand.
     st.switchWeapon(C.sidearmFor(st.ownedWeapons, st.weapon), { force: true })
     const s2 = getS()
-    const patch = { hp: 0, activeItem: 'gun', shopOpen: false, isReloading: false, coopReviveProgress: 0 }
+    const patch = { hp: 0, activeItem: 'gun', ...SHOP_CLOSED, isReloading: false, coopReviveProgress: 0 }
     if (s2.reserveBullets < SIDEARM_MIN_RESERVE && s2.weapon === 'pistol') patch.reserveBullets = SIDEARM_MIN_RESERVE
     useGameStore.setState(patch)
   } else if (ev.type === 'revived') {

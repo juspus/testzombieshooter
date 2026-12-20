@@ -159,6 +159,10 @@
   "kind": "function",
   "arity": 0
  },
+ "playShopBuy": {
+  "kind": "function",
+  "arity": 0
+ },
  "playSpiderLand": {
   "kind": "function",
   "arity": 3

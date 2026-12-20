@@ -14,6 +14,8 @@ import CoopFx from './CoopFx'   // W5 co-op down / revive
 import { getIsPortrait } from '../menuTouch'
 import { portraitBadgeTop } from '../mobileLayout'
 import usePadLayout from '../usePadLayout'
+import { ammoPackFor } from '../weapons'
+import { isPanelShop } from '../shopMode'
 
 // Seed Duel's rival stat: own chunk, mounted only in a duel run.
 const DuelHudStat = lazy(() => loadDuelUi().then((m) => ({ default: m.DuelHudStat })))
@@ -182,6 +184,17 @@ export default function HUD() {
   const perks = useGameStore((s) => s.perks)
   const knifeCooldown = useGameStore((s) => s.knifeCooldown)
   const nearChest = useGameStore((s) => s.nearChest)
+  const chestPanelOpen = useGameStore(isPanelShop)
+  const ammoPrice = ammoPackFor(weapon).cost
+  // Quick-buy result (tap E): shows for ~0.9 s each time shopFlash.n changes. One timeout, no per-frame work.
+  const shopFlash = useGameStore((s) => s.shopFlash)
+  const [flash, setFlash] = useState(null)
+  useEffect(() => {
+    if (!shopFlash) return undefined
+    setFlash(shopFlash)
+    const t = setTimeout(() => setFlash(null), 900)
+    return () => clearTimeout(t)
+  }, [shopFlash])
   const hp = useGameStore((s) => s.hp)
   const waveModifier = useGameStore((s) => s.waveModifier)
   const maxHp = useGameStore((s) => s.maxHp)
@@ -363,7 +376,14 @@ export default function HUD() {
       {/* Chest prompt */}
       {nearChest && !showBoardPrompt && (
         <div style={{ ...styles.boardPrompt, ...(isMobile ? styles.mobileBoardPrompt : {}), borderColor: '#5a3a10', ...(isMobile ? {} : { bottom: 90 }) }}>
-          <span style={{ color: '#c8801a' }}>{isMobile ? 'USE' : 'E'} chest</span>
+          <span style={{ color: '#c8801a' }}>
+            {isMobile ? 'USE chest' : chestPanelOpen ? 'E close' : `E ammo €${ammoPrice.toFixed(2)} · hold E shop`}
+          </span>
+        </div>
+      )}
+      {!isMobile && flash && (
+        <div data-testid="shop-flash" style={{ ...styles.boardPrompt, bottom: 140, borderColor: flash.ok ? '#2a5a1a' : '#552200' }}>
+          <span style={{ color: flash.ok ? '#6aca4a' : '#ff6644', fontWeight: 'bold' }}>{flash.text}</span>
         </div>
       )}
 

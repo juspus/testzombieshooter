@@ -15,7 +15,7 @@ import FlameSpray from './FlameSpray'
 import BloodFX from './BloodFX'
 import HUD from './HUD'
 import Screens from './Screens'
-import Shop from './Shop'
+import { isFullShop } from '../shopMode'
 import ForestSkybox from './ForestSkybox'
 import GasStationSkybox from './GasStationSkybox'
 import RemotePlayer from './RemotePlayer'
@@ -36,6 +36,8 @@ import { initProgression } from '../progressTracker'
 import { initRunSave } from '../runSave'
 import ProgressToasts from './ProgressToasts'
 import PauseLayer from './PauseMenu'
+import ClickToResume from './ClickToResume'
+import { LOCK_PHASES, releaseLock, setLockLost } from '../pointerLock'
 import { installWakeLock } from '../wakeLock'
 import { handleContextLost, handleContextRestored } from '../pause'
 import PerfOverlay, { PERF_ON, BENCH_ON } from './PerfOverlay'
@@ -86,8 +88,17 @@ function VersusMount() {
   return seen ? <Suspense fallback={null}><VersusLayer /></Suspense> : null
 }
 
+// The chest UI (full overlay + desktop side panel) and its item tables are their own chunks (main-chunk budget).
+// They mount with the game, as the shop always has: the overlay stays mounted (opacity 0) so iOS never has to
+// create a new compositing layer over the WebGL canvas at the moment the shop opens (that can blank it).
+const Shop = lazy(() => import('./Shop'))
+const ShopPanel = lazy(() => import('./ShopPanel'))
+function ShopMount() {
+  return <Suspense fallback={null}><Shop /><ShopPanel /></Suspense>
+}
+
 function ForceRenderOnShopOpen() {
-  const shopOpen = useGameStore((s) => s.shopOpen)
+  const shopOpen = useGameStore(isFullShop)   // only the full overlay needs the forced frame
   const { gl, scene, camera } = useThree()
   useLayoutEffect(() => {
     if (shopOpen) {
@@ -125,12 +136,14 @@ export default function Game() {
   const isActive = phase === 'playing' || phase === 'intermission'
   const inGame = phase === 'playing' || phase === 'wave_clear' || phase === 'intermission'
 
-  // Release pointer lock only when leaving active gameplay entirely
+  // Keep the mouse captured through wave_clear (3 s between the last kill and the intermission);
+  // release it only when leaving the run entirely.
+  const keepsLock = LOCK_PHASES.has(phase)
   useEffect(() => {
-    if (!isActive && document.pointerLockElement) {
-      document.exitPointerLock?.()
-    }
-  }, [isActive])
+    if (keepsLock) return
+    releaseLock()
+    setLockLost(false)
+  }, [keepsLock])
 
   useEffect(() => installWakeLock(), [])
 
@@ -211,10 +224,11 @@ export default function Game() {
       {PadPanel && <PadPanel pad={pad} />}
       <VoiceChat />
       {!dirFrozen && <MobileControls />}
-      {!dirFrozen && <Shop />}
+      {!dirFrozen && <ShopMount />}
       <Screens />
       <ProgressToasts />
       <PauseLayer />
+      <ClickToResume />
       <VersusMount />
     </div>
   )

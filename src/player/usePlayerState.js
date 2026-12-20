@@ -14,6 +14,7 @@ export default function usePlayerState() {
   const perks = useGameStore((s) => s.perks)
 
   const shopOpen = useGameStore((s) => s.shopOpen)
+  const shopMode = useGameStore((s) => s.shopMode)
   const windowPlanks = useGameStore((s) => s.windowPlanks)
 
   const windowPlanksRef = useRef(windowPlanks)
@@ -22,7 +23,9 @@ export default function usePlayerState() {
   const pausedRef = useRef(false)
   useEffect(() => { pausedRef.current = paused }, [paused])
 
-  const shopOpenRef = useRef(false)
+  const shopOpenRef = useRef(false)     // any shop (panel or full): guns, knife, grenades off
+  const shopFullRef = useRef(false)     // the full overlay only: the player is frozen, the cursor is free
+  const chestPressRef = useRef(0)       // desktop E at the chest: performance.now() of the keydown, 0 = not armed
 
   // W5 co-op down/revive
   const selfStatusRef = useRef('alive')   // 'alive' | 'down' | 'dead' (this client)
@@ -60,11 +63,14 @@ export default function usePlayerState() {
     activeItem,
     perks,
     shopOpen,
+    shopMode,
     windowPlanks,
     windowPlanksRef,
     paused,
     pausedRef,
     shopOpenRef,
+    shopFullRef,
+    chestPressRef,
     selfStatusRef,
     reviveNearRef,
     nearChestRef,

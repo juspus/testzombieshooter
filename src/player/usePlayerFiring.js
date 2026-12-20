@@ -17,6 +17,8 @@ import { mobileInput, mobileState } from '../mobileInput'
 import { getSettings } from '../settings'
 import { hitZombieRay } from '../hitboxes'
 import { markerKind, registerHit, BULLET_WALLS, netSend, knifeCooldownForPerks, knifeRangeForPerks } from './constants'
+import { isPanelShop } from '../shopMode'
+import { buyPanelSelection } from '../shopPanelActions'
 import { deathSound, _centre, FIRE, FLAMETHROWER, _knifePoint, _knifeDir, _autoPos, _autoFwd, _autoDir, _autoNearRefs } from './fireContext'
 
 export default function usePlayerFiring(P, requestLock) {
@@ -184,9 +186,19 @@ export default function usePlayerFiring(P, requestLock) {
   useEffect(() => {
     const onMouseDown = (e) => {
       if (e.button !== 0) return
-      if (shopOpenRef.current) return
-      if (!locked.current) { requestLock(); return }
-      if (phase !== 'playing') return
+      if (shopOpenRef.current) {
+        // Desktop side panel: the click buys the highlighted row and never shoots (nor starts auto-fire).
+        mouseHeldRef.current = false
+        if (isPanelShop(useGameStore.getState())) {
+          if (locked.current) buyPanelSelection()
+          else requestLock()
+        }
+        return
+      }
+      // The click that grabs the lock also fires. `locked` flips later, on pointerlockchange; the auto-fire
+      // loops wait for it, so this click is the one single shot.
+      if (!locked.current) requestLock()
+      if (phase !== 'playing' || pausedRef.current) return
       if (activeItemRef.current === 'knife') {
         knifeSwing()
         return
@@ -209,7 +221,7 @@ export default function usePlayerFiring(P, requestLock) {
       gl.domElement.removeEventListener('mousedown', onMouseDown)
       document.removeEventListener('mouseup', onMouseUp)
     }
-  }, [gl, phase, requestLock, shoot, knifeSwing, activeItemRef, locked, shopOpenRef, weaponRef])
+  }, [gl, phase, requestLock, shoot, knifeSwing, activeItemRef, locked, pausedRef, shopOpenRef, weaponRef])
 
   function mobileFire(delta, mobilePressed) {
     if (mobilePressed.shoot && phase === 'playing') {

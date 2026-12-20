@@ -4,7 +4,7 @@ import { DIRECTOR, waveBudget, canBuy, unitDef, modDef, autoFill, firstDefender 
 import { turnIndex, validTurn, firstWave, cleanTurn, roundWinner, resultFor, resolveCluster } from '../directorFlow'
 import { SPAWN_CLUSTERS, activeSpawnClusters, dirDefending, dirWindowOpen } from './shared'
 import { buildMailZombies, placeDirectorZombies } from './spawns'
-import { buildWaveBonusSummary } from './economy'
+import { SHOP_CLOSED, buildWaveBonusSummary } from './economy'
 import { countPlanks } from './building'
 import { cancelLastKillFx } from './combat'
 
@@ -56,7 +56,7 @@ export const createDirectorSlice = (set, get) => ({
       zombies: [],
       pendingSpawns: [],
       waveModifier: null,
-      shopOpen: false,
+      ...SHOP_CLOSED,
       lastKillPending: false,
       isReloading: false,
       waveKills: 0,
@@ -88,7 +88,7 @@ export const createDirectorSlice = (set, get) => ({
     const placed = placeDirectorZombies({ zombies: [], pendingSpawns: [] }, made)
     set({
       phase: 'playing',
-      shopOpen: false,
+      ...SHOP_CLOSED,
       intermissionLeft: 0,
       ...placed,
       nextId: s.nextId + made.length,
@@ -204,7 +204,7 @@ export const createDirectorSlice = (set, get) => ({
     const result = { wavesCleared: Math.min(DIRECTOR.WAVES_PER_TURN, d.turnCleared), damageTaken: Math.round(d.turnDamage), died: !!died }
     cancelLastKillFx()
     set({
-      phase: 'intermission', zombies: [], pendingSpawns: [], waveModifier: null, shopOpen: false,
+      phase: 'intermission', zombies: [], pendingSpawns: [], waveModifier: null, ...SHOP_CLOSED,
       lastKillPending: false, isReloading: false, hp: s.maxHp, paused: true,
     })
     get().recordDirectorTurn(d.round, d.side, result)

@@ -238,3 +238,11 @@ export function playBenchDone(x, y, z) {
   ;[880, 1320, 1760].forEach((f, i) => playTone(ac, t + i * 0.1, f, f, 0.5, 0.12, dest))
   playTone(ac, t, 2200, 4400, 0.2, 0.06, dest)
 }
+
+// Supply chest: a short coin tick for a quick buy (tap E, panel click).
+export function playShopBuy() {
+  const ac = ctx()
+  const t = ac.currentTime
+  playTone(ac, t, 1320, 1320, 0.07, 0.08)
+  playTone(ac, t + 0.06, 1760, 1760, 0.14, 0.07)
+}
