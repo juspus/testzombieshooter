@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { Panel, Tabs, SectionLabel } from '../ui'
 import { getIsMobileScreen } from './shared'
-import './guide.css'
 
 const PC = [
   ['W A S D', 'Move (arrow keys work too)'],

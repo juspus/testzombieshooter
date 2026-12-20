@@ -9,11 +9,9 @@ import { signInWithGoogle } from '../../supabase'
 import { LevelBadge, useChallengeSummary, ChallengesPanel, AchievementsPanel } from '../ProgressPanels'
 import { useDailyEntry, LeaderboardTabs } from '../DailyPanels'
 import StartPicker, { useLoadoutSummary } from '../StartPicker'
-import { hintsActive } from '../../hints'
 import { Button, Panel, Tabs, Option } from '../ui'
 import { VERSUS_MODES } from '../../versus'
 import { newRunSeed } from '../../rng'
-import InstallHint from '../InstallHint'
 import { ChevronIcon } from '../Icons'
 import { enterRunFullscreen } from '../../fullscreen'
 import { readSave, continuableSave, continueSavedRun } from '../../runSave'
@@ -21,8 +19,8 @@ import { usePublicRoom } from '../../lateJoin'
 import { LobbyBody } from './Lobby'
 import { LockerPanel } from './Locker'
 import { SettingsPanel, UsernamePickerView } from './SettingsPanel'
-import { DuelPanel, GuidePanel } from './lazyUi'
-import { GoogleIcon, getIsMobileScreen } from './shared'
+import { DuelPanel, GuidePanel, InstallHint } from './lazyUi'
+import { GoogleIcon } from './shared'
 
 // Start menu: one primary action (PLAY), more ways to start (Daily, Co-op, Versus), then the
 // meta screens. Everything else opens as a panel beside the list (replaces it on narrow
@@ -44,7 +42,6 @@ export function StartScreen({ startGame, user, username, onUsernameSet, checkout
   const [joinCode, setJoinCode] = useState('')
   const [status, setStatus] = useState('')
   const [connected, setConnected] = useState(false)
-  const [isMobile] = useState(getIsMobileScreen)
 
   // A solo run left mid-way (closed tab, crash, Menu after a death): offer to pick it back up.
   const [saved] = useState(() => continuableSave(readSave(), useGameStore.getState().mapId))
@@ -265,7 +262,7 @@ export function StartScreen({ startGame, user, username, onUsernameSet, checkout
     )
   } else if (panel === 'guide') {
     detail = (
-      <Suspense fallback={<Panel title="How to play" action={backAction} testid="guide-panel-loading" />}>
+      <Suspense fallback={null}>
         <GuidePanel action={backAction} />
       </Suspense>
     )
@@ -294,7 +291,6 @@ export function StartScreen({ startGame, user, username, onUsernameSet, checkout
       <div className="menu-side">
         <div>
           <h1 className="menu-title">CABIN</h1>
-          {!isMobile && hintsActive() && <div className="menu-hint">WASD · Mouse · Click</div>}
         </div>
         <nav className="menu-nav" aria-label="Main menu">
           {saved && !roomOpen && (
@@ -311,14 +307,14 @@ export function StartScreen({ startGame, user, username, onUsernameSet, checkout
           <MenuItem label="Progress" meta={`${challenges.done}/${challenges.total}`} tone={challenges.done === challenges.total ? 'ok' : null}
             active={panel === 'progress'} onClick={() => (panel === 'progress' ? closePanel() : openProgress('challenges'))} disabled={roomOpen} testid="menu-progress" />
           <MenuItem label="Locker" active={panel === 'locker'} onClick={() => togglePanel('locker')} disabled={roomOpen} testid="menu-locker" />
-          <MenuItem label="How to play" active={panel === 'guide'} onClick={() => togglePanel('guide')} disabled={roomOpen} testid="menu-guide" />
+          <MenuItem label="Guide" active={panel === 'guide'} onClick={() => togglePanel('guide')} disabled={roomOpen} testid="menu-guide" />
           <MenuItem label="Settings" active={panel === 'settings' || panel === 'username'} onClick={() => togglePanel('settings')} disabled={roomOpen} testid="menu-settings" />
         </nav>
       </div>
 
       {detail && <div className="menu-detail">{detail}</div>}
       {/* iOS Safari tip: always mounted (so it is shown once per device), hidden while a panel is open */}
-      <div className={`menu-install${panel ? ' is-hidden' : ''}`}><InstallHint /></div>
+      <div className={`menu-install${panel ? ' is-hidden' : ''}`}><Suspense fallback={null}><InstallHint /></Suspense></div>
     </div>
   )
 }
