@@ -1,4 +1,4 @@
-// Game lifecycle: pause / resume (with 3-2-1), auto-pause on app switch, partner-away flag.
+// Game lifecycle: pause / instant resume, auto-pause on app switch, partner-away flag.
 //
 // The freeze itself is the store's existing `paused` flag (the co-op host-tab pause): the
 // store tick, zombies, power-ups, grenades, bolts, crate spawns and the player already
@@ -12,12 +12,9 @@ import { resetMobileInput } from './mobileInput'
 // Touch-only inputs that Player.jsx reads (kept out of mobileInput.js: another agent owns it).
 export const lifecycleInput = { skipHeld: false }
 
-export const RESUME_SECONDS = 3
-
-// menu: null | 'pause' | 'settings' | 'countdown'
+// menu: null | 'pause' | 'settings'
 export const usePauseUi = create(() => ({
   menu: null,
-  count: 0,
   partnerAway: false,   // co-op: the other player's tab is hidden
   glLost: false,        // WebGL context lost, waiting for restore
   glFailed: false,      // restore did not come back in time -> offer reload
@@ -30,10 +27,7 @@ const coopLive = (st) => !!st.mpRole && st.mpConnected
 // Versus: the rival's world never stops, so neither does yours (the menu still opens).
 const versusLive = (st) => st.runMode === 'versus' && !!st.versus?.linked
 
-let _timer = null
 let _pausedAt = 0
-
-function clearTimer() { if (_timer) { clearInterval(_timer); _timer = null } }
 
 function dropInputs() {
   lifecycleInput.skipHeld = false
@@ -48,39 +42,27 @@ export function pauseGame(local = false) {
   if (!isActivePhase(st.phase)) return false
   const guest = coopLive(st) && st.mpRole === 'guest'
   if (guest && !local) return false
-  clearTimer()
   if (!st.paused && (local || !versusLive(st))) {
     useGameStore.setState({ paused: true })
     if (coopLive(st) && !guest) send('game_event', { event: 'pause', data: {} })
   }
   dropInputs()
   try { document.exitPointerLock?.() } catch { /* ignore */ }
-  ui({ menu: 'pause', count: 0 })
+  ui({ menu: 'pause' })
   return true
 }
 
-function finishResume() {
-  clearTimer()
-  const st = useGameStore.getState()
-  ui({ menu: null, count: 0 })
-  if (st.paused) {
-    useGameStore.setState({ paused: false })
-    if (coopLive(st) && st.mpRole === 'host') send('game_event', { event: 'resume', data: {} })
-  }
-}
-
-// Resume with a 3-2-1 countdown (world stays frozen until it ends).
+// Resume at once (owner, 2026-12-20: no countdown). On desktop the RESUME click / P press is a
+// user gesture, so take the mouse back now: the world must not run with a free cursor.
 export function resumeGame() {
-  if (usePauseUi.getState().menu === 'countdown') return
-  clearTimer()
-  if (!useGameStore.getState().paused) { ui({ menu: null, count: 0 }); return }   // versus: nothing was frozen
-  let n = RESUME_SECONDS
-  ui({ menu: 'countdown', count: n })
-  _timer = setInterval(() => {
-    n -= 1
-    if (n <= 0) finishResume()
-    else ui({ count: n })
-  }, 1000)
+  const st = useGameStore.getState()
+  ui({ menu: null })
+  if (!isTouchDevice()) {
+    try { document.querySelector('canvas')?.requestPointerLock()?.catch?.(() => {}) } catch { /* ignore */ }
+  }
+  if (!st.paused) return   // versus: nothing was frozen
+  useGameStore.setState({ paused: false })
+  if (coopLive(st) && st.mpRole === 'host') send('game_event', { event: 'resume', data: {} })
 }
 
 export function openSettings(from = 'pause') { ui({ menu: 'settings', settingsFrom: from }) }
@@ -149,12 +131,11 @@ export function installLifecycle() {
           useGameStore.setState({ box: { ...box, at: box.at + dur } })
         }
       }
-      if (!st.paused && usePauseUi.getState().menu) { clearTimer(); ui({ menu: null, count: 0 }) }
+      if (!st.paused && usePauseUi.getState().menu) ui({ menu: null })
     }
     // A run that ends/moves on (death, restart) must never leave a stale pause behind.
     if (st.phase !== prev.phase && !isActivePhase(st.phase)) {
-      clearTimer()
-      if (usePauseUi.getState().menu) ui({ menu: null, count: 0 })
+      if (usePauseUi.getState().menu) ui({ menu: null })
       if (st.paused && st.phase !== 'start') useGameStore.setState({ paused: false })
     }
     if (st.mpConnected !== prev.mpConnected && !st.mpConnected) ui({ partnerAway: false })

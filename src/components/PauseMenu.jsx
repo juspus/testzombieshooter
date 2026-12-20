@@ -28,7 +28,7 @@ function useIsTouch() {
   return v
 }
 
-// Pause button, pause menu, settings panel, resume countdown, partner-away line and the
+// Pause button, pause menu, settings panel, partner-away line and the
 // WebGL-lost overlay. Mounted once from Game.jsx.
 export default function PauseLayer() {
   const phase = useGameStore((s) => s.phase)
@@ -36,7 +36,6 @@ export default function PauseLayer() {
   const mpRole = useGameStore((s) => s.mpRole)
   const mpConnected = useGameStore((s) => s.mpConnected)
   const menu = usePauseUi((s) => s.menu)
-  const count = usePauseUi((s) => s.count)
   const partnerAway = usePauseUi((s) => s.partnerAway)
   const glLost = usePauseUi((s) => s.glLost)
   const glFailed = usePauseUi((s) => s.glFailed)
@@ -77,11 +76,6 @@ export default function PauseLayer() {
               <button style={S.btn} onClick={resumeGame}>RESUME</button>
               <button style={S.btn} onClick={() => openSettings('pause')}>SETTINGS</button>
               <PublicRoomControls />
-            </div>
-          )}
-          {menu === 'countdown' && (
-            <div style={S.col}>
-              <div style={S.count}>{count}</div>
             </div>
           )}
           {menu === 'settings' && <SettingsPanel onBack={closeSettings} />}
@@ -278,7 +272,6 @@ const S = {
   col: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, margin: 'auto' },
   title: { fontSize: 'clamp(28px, 9vmin, 52px)', fontWeight: 'bold', letterSpacing: 10, color: '#ffe066', textShadow: '0 0 30px rgba(255,224,102,0.5)' },
   title2: { fontSize: 18, fontWeight: 'bold', letterSpacing: 6, color: '#ffe066' },
-  count: { fontSize: 'clamp(60px, 28vmin, 160px)', fontWeight: 'bold', color: '#ffe066', textShadow: '0 0 40px rgba(255,224,102,0.5)' },
   btn: {
     minHeight: MIN_TAP, width: 'min(260px, 70vw)', padding: '0 16px',
     background: 'rgba(20,16,10,0.9)', border: '1px solid #8a6a20', borderRadius: 6,
