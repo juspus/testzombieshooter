@@ -5,6 +5,15 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- MARKETING + MONETIZATION RESEARCH (2026-12-20, owner: "find a path to market and monetize";
+  card r-market-research). Report: `reports/Marketing and monetization path.md`. Verdict: fix retention
+  first (88 devices since 25 Oct, 8% return, median death wave 2, no organic traffic), then meta/PNG
+  share card/daily share, then CrazyGames Basic Launch + itch/Newgrounds + short video. Portals were
+  re-raised ONLY because the owner asked for this research; they are a decision (d-portal) with facts:
+  CrazyGames ads only at breaks, SDK cap 1 per 3 min, IAP invite-only via Xsolla (portal build drops
+  login + Stripe). Owner decisions pending: portals A/B/C, ads at breaks, P1-P3, name descriptor.
+  docs.crazygames.com and poki.com are not in the session's network allowlist (use WebSearch snippets).
+
 - NEW ICON (2026-12-11, owner supplied the image): pixel zombie head. Source `assets/icon-source.jpg`;
   `python3 scripts/gen-icons.py` writes every size to public/ (any + maskable, apple-touch, favicons).
   Old cabin `gen_icon.py` and `icon.svg` deleted.
