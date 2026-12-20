@@ -1,48 +1,57 @@
-// How to play: one tab per platform (PC, phone held sideways, phone upright), each with its
-// controls, then the rules every platform shares. Lazy chunk (lazyUi.js): the main bundle is tight.
+// How to play: one tab per platform (PC, phone held sideways, phone upright): the goal, the
+// essential controls, what Use does, the extra controls, then tips. Lazy chunk (lazyUi.js): the main bundle is tight.
 import { useState } from 'react'
 import { Panel, Tabs, SectionLabel } from '../ui'
 import { getIsMobileScreen } from './shared'
 
+// Text rule (owner, 2026-12-20): written for players with ADHD. Most important first, short
+// chunks, verb-first lines of a few words, no paragraphs. Essentials before extras.
+
+// The whole game in three lines, shown first on every tab.
+const GOAL = ['Survive the waves.', 'Board up the windows.', 'Spend money to get stronger.']
+
 const PC = [
-  ['W A S D', 'Move (arrow keys work too)'],
-  ['Mouse', 'Look (click the game to lock the cursor)'],
-  ['Left click', 'Shoot (hold for automatic guns)'],
+  ['W A S D', 'Move'],
+  ['Mouse', 'Look'],
+  ['Click', 'Shoot'],
   ['R', 'Reload'],
-  ['Wheel', 'Switch gun'],
-  ['Q', 'Knife / gun'],
-  ['G', 'Hold to cook a grenade, release to throw'],
-  ['E', 'Hold: board windows, buy, open doors, revive. Tap at the chest: supplies'],
-  ['T', 'Hold between waves to skip the countdown'],
-  ['P / Esc', 'Pause (Esc also frees the cursor)'],
-  ['V', 'Push to talk (co-op voice)'],
-  ['1 - 5', 'Send zombies (Zombie Mail)'],
+  ['E', 'Use (hold)'],
+]
+const PC_MORE = [
+  ['Wheel', 'Next gun'],
+  ['Q', 'Knife'],
+  ['G', 'Grenade (hold, let go)'],
+  ['T', 'Skip break (hold)'],
+  ['P', 'Pause'],
+  ['V', 'Talk (co-op)'],
+  ['1 - 5', 'Send zombies (Mail)'],
 ]
 
 const TOUCH = [
-  ['Stick', 'Move: drag anywhere on the stick side'],
-  ['Drag', 'Look: drag anywhere on the other side'],
-  ['FIRE', 'Shoot (hold for automatic guns). Aim assist is on by default'],
-  ['USE', 'Hold: board windows, buy, open doors, revive. Tap at the chest: supplies'],
-  ['Reload', 'Reload (the round arrow)'],
-  ['KNIFE / GUN', 'Swap to the knife and back'],
-  ['GREN', 'Hold to cook a grenade, release to throw'],
-  ['Arrows', 'Next gun (shows once you carry two)'],
-  ['SKIP', 'Hold between waves to skip the countdown'],
-  ['Pause', 'Top corner; settings are in there'],
-  ['MAIL', 'Send zombies (Zombie Mail)'],
+  ['Stick', 'Move'],
+  ['Drag', 'Look'],
+  ['FIRE', 'Shoot'],
+  ['Reload', 'Reload'],
+  ['USE', 'Use (hold)'],
+]
+const TOUCH_UP = TOUCH.map((r) => (r[0] === 'Drag' ? ['Drag', 'Look (view or pad)'] : r))
+const TOUCH_MORE = [
+  ['Arrows', 'Next gun'],
+  ['KNIFE', 'Knife'],
+  ['GREN', 'Grenade (hold, let go)'],
+  ['SKIP', 'Skip break (hold)'],
+  ['Pause', 'Pause, settings'],
+  ['MAIL', 'Send zombies (Mail)'],
 ]
 
-// Upright: the look drag works on the view and on the pad's free space.
-const TOUCH_UPRIGHT = TOUCH.map((r) => (r[0] === 'Drag' ? ['Drag', 'Look: drag the view, or any free part of the pad'] : r))
+// "Use" means one thing everywhere: hold it near something.
+const USE = ['Window: add planks', 'Door, box, machine: buy', 'Chest: shop', 'Partner down: revive']
 
-const RULES = [
-  ['Survive', 'Zombies come in waves through the windows. Each wave is bigger. Downed with no one to revive you ends the run.'],
-  ['Board up', 'Hold USE / E at a window to nail up planks (two per window, they cost a little). Lose none in a wave for a bonus.'],
-  ['Earn', 'Hits and kills pay money. Headshots and knife kills pay more.'],
-  ['Spend', 'The supply chest (guns, ammo, grenades, bandages), the Mystery Box, perk machines and doors to new rooms.'],
-  ['Between waves', 'A short break to restock. Skip it when you are ready.'],
-  ['Co-op', 'Revive a downed partner by holding USE / E next to them. Money and ammo are your own.'],
+const TIPS = [
+  'Hits and kills pay.',
+  'Headshots and knife kills pay more.',
+  'Keep your planks: wave bonus.',
+  'Co-op: your money is yours.',
 ]
 
 function defaultTab() {
@@ -54,7 +63,7 @@ export default function GuidePanel({ action }) {
   const [tab, setTab] = useState(defaultTab)
   return (
     <Panel
-      title="How to play"
+      title="Guide"
       action={action}
       testid="guide-panel"
       tabs={<Tabs value={tab} onChange={setTab} tabs={[
@@ -64,33 +73,41 @@ export default function GuidePanel({ action }) {
       ]} />}
     >
       <div className="ui-stack">
-        {tab === 'pc' && <Keys rows={PC} />}
-        {tab === 'phone' && <>
-          <Sketch upright={false} />
-          <div className="ui-note">Hold the phone sideways. Left-handed mode and button size are in Settings.</div>
-          <Keys rows={TOUCH} />
+        <List label="Goal" items={GOAL} />
+        {tab === 'pc' && <>
+          <Keys label="Controls" rows={PC} />
+          <List label="Use does" items={USE} />
+          <Keys label="More" rows={PC_MORE} />
         </>}
-        {tab === 'upright' && <>
-          <Sketch upright />
-          <div className="ui-note">Hold the phone upright: the view is on top, the control pad below, like a handheld. The HP and ammo strip sits on the pad.</div>
-          <Keys rows={TOUCH_UPRIGHT} />
+        {tab !== 'pc' && <>
+          <Sketch upright={tab === 'upright'} />
+          <Keys label="Controls" rows={tab === 'upright' ? TOUCH_UP : TOUCH} />
+          <List label="Use does" items={USE} />
+          <Keys label="More" rows={TOUCH_MORE} />
+          <div className="ui-note">Left-handed: Settings.</div>
         </>}
-        <SectionLabel>The game</SectionLabel>
-        <dl className="guide-rules">
-          {RULES.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
+        <List label="Tips" items={TIPS} />
       </div>
     </Panel>
   )
 }
 
-function Keys({ rows }) {
+function Keys({ label, rows }) {
   return (
     <>
-      <SectionLabel>Controls</SectionLabel>
+      <SectionLabel>{label}</SectionLabel>
       <dl className="guide-keys">
         {rows.map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
       </dl>
+    </>
+  )
+}
+
+function List({ label, items }) {
+  return (
+    <>
+      <SectionLabel>{label}</SectionLabel>
+      <ul className="guide-list">{items.map((t) => <li key={t}>{t}</li>)}</ul>
     </>
   )
 }

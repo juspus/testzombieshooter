@@ -449,16 +449,18 @@
 }
 
 /* How to play panel (GuidePanel.jsx; here so the lazy chunk adds no CSS preload to the main bundle). */
-.guide-keys, .guide-rules { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.guide-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.guide-list li { color: #e8e2d6; font-size: max(var(--ui-fs-min, 11px), 14px); line-height: 1.35; padding-left: 14px; position: relative; }
+.guide-list li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; background: var(--ui-gold, #ffe066); }
+.guide-keys { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .guide-keys > div { display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: baseline; }
-.guide-keys dt, .guide-rules dt { margin: 0; }
-.guide-keys dd, .guide-rules dd { margin: 0; color: #cfc8bc; font-size: max(var(--ui-fs-min, 11px), 13px); line-height: 1.4; }
+.guide-keys dt { margin: 0; }
+.guide-keys dd { margin: 0; color: #e8e2d6; font-size: max(var(--ui-fs-min, 11px), 14px); line-height: 1.4; }
 .guide-keys kbd {
   display: inline-block; font-family: inherit; font-size: max(var(--ui-fs-min, 11px), 12px); letter-spacing: 1px;
   color: #ffe9a8; border: 1px solid #5a4a2a; border-bottom-width: 2px; border-radius: 4px;
   padding: 1px 6px; background: rgba(255, 224, 102, 0.06); white-space: nowrap;
 }
-.guide-rules dt { color: var(--ui-gold, #ffe066); font-size: max(var(--ui-fs-min, 11px), 12px); letter-spacing: 2px; text-transform: uppercase; }
 
 /* Touch layout sketch: sideways = wide view with the controls floating over it; upright = view over a pad. */
 .guide-sketch {
