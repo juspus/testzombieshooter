@@ -5,6 +5,16 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- MOUSE LOCK + CHEST SHOP (2026-12-20, owner: "pointer lock is annoying", "chest is annoying"; cards
+  r-mouselock, r-chestshop; PR #155, built by agents). Lock kept through wave_clear; the grabbing click
+  fires; an unlock we did not cause pauses (solo/host) or shows CLICK TO RESUME (guest, versus,
+  wave_clear); Resume re-locks; raw input. All releases go through `src/pointerLock.js` releaseLock().
+  Chest on desktop: tap E = one ammo pack, hold E 300 ms = side panel (`ShopPanel.jsx`) that keeps the
+  lock (wheel / 1-9, click buys, Q tabs; closes on E, Esc, walking away, a hit). Touch: full overlay
+  with tabs. `shopMode` 'panel' | 'full'; "full" vs "any" per site in `src/shopMode.js`. Shop chunks are
+  lazy (main chunk was over 162 kB; budget divides by 1000) but mount with the game (iOS layer rule).
+  Ammo packs have no reserve cap, so quick-buy only says +AMMO / NO MONEY.
+
 - NEW ICON (2026-12-11, owner supplied the image): pixel zombie head. Source `assets/icon-source.jpg`;
   `python3 scripts/gen-icons.py` writes every size to public/ (any + maskable, apple-touch, favicons).
   Old cabin `gen_icon.py` and `icon.svg` deleted.

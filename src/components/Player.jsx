@@ -12,7 +12,7 @@ import usePlayerMovement from '../player/usePlayerMovement'
 // movement, interaction, firing); this component owns the one frame loop and calls their steps in order.
 export default function Player() {
   const P = usePlayerState()
-  const { phase, selfStatusRef, shopOpenRef, pausedRef } = P
+  const { phase, selfStatusRef, shopFullRef, pausedRef } = P
   const input = usePlayerInput(P)
   const firing = usePlayerFiring(P, input.requestLock)
   const interaction = usePlayerInteraction(P)
@@ -33,7 +33,10 @@ export default function Player() {
 
     input.mobileButtons(mobilePressed, downed)
 
-    if (shopOpenRef.current || pausedRef.current) return
+    // The full shop overlay freezes the player; the desktop side panel (hold E) does not: walking, looking and
+    // the interaction step (closing the panel when you walk off) keep running. Guns are off in the panel via
+    // shopOpenRef in the mouse handler, which also clears mouseHeldRef, so holdFire / flame stay idle.
+    if (shopFullRef.current || pausedRef.current) return
 
     movement.look(mobileLook)
     firing.mobileFire(delta, mobilePressed)

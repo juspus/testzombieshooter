@@ -59,6 +59,7 @@ export {
   playGlassShatter,
   playPlankBreak,
   playPlankHit,
+  playShopBuy,
   playThunder,
   setRainIndoor,
   startRain,

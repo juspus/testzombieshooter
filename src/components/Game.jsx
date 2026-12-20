@@ -15,7 +15,7 @@ import FlameSpray from './FlameSpray'
 import BloodFX from './BloodFX'
 import HUD from './HUD'
 import Screens from './Screens'
-import Shop from './Shop'
+import { isFullShop } from '../shopMode'
 import ForestSkybox from './ForestSkybox'
 import GasStationSkybox from './GasStationSkybox'
 import RemotePlayer from './RemotePlayer'
@@ -87,8 +87,17 @@ function VersusMount() {
   return seen ? <Suspense fallback={null}><VersusLayer /></Suspense> : null
 }
 
+// The chest UI (full overlay + desktop side panel) and its item tables are their own chunks (main-chunk budget).
+// They mount with the game, as the shop always has: the overlay stays mounted (opacity 0) so iOS never has to
+// create a new compositing layer over the WebGL canvas at the moment the shop opens (that can blank it).
+const Shop = lazy(() => import('./Shop'))
+const ShopPanel = lazy(() => import('./ShopPanel'))
+function ShopMount() {
+  return <Suspense fallback={null}><Shop /><ShopPanel /></Suspense>
+}
+
 function ForceRenderOnShopOpen() {
-  const shopOpen = useGameStore((s) => s.shopOpen)
+  const shopOpen = useGameStore(isFullShop)   // only the full overlay needs the forced frame
   const { gl, scene, camera } = useThree()
   useLayoutEffect(() => {
     if (shopOpen) {
@@ -214,7 +223,7 @@ export default function Game() {
       {PadPanel && <PadPanel pad={pad} />}
       <VoiceChat />
       {!dirFrozen && <MobileControls />}
-      {!dirFrozen && <Shop />}
+      {!dirFrozen && <ShopMount />}
       <Screens />
       <ProgressToasts />
       <PauseLayer />

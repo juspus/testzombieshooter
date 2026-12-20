@@ -7,7 +7,7 @@ import { DEEP_POCKETS_AMMO_PACK_AMOUNT, AK_COST, AK_CLIP, DEAGLE_COST, DEAGLE_CL
 import { PERK_COSTS, BANDAGE_COST, BANDAGE_HEAL, HELMET_DEFS, BODY_ARMOR_DEFS } from './store/player'
 import { STRONG_PLANK_COST, STRONG_HITS_PER_PLANK } from './store/building'
 
-export const SHOP_TABS = ['weapons', 'armor', 'perks']
+export { SHOP_TABS, nextTab, rowForDigit } from './shopMode'
 export const SHOP_TAB_LABELS = { weapons: 'WEAPONS', armor: 'ARMOR', perks: 'PERKS' }
 
 // Guns for sale (the pistol is free and never listed).
@@ -109,19 +109,7 @@ export function buildShopRows(tab, state) {
 
 // Selection helpers (keyboard). wrapSel wraps both ways; an empty list stays on 0.
 export const wrapSel = (i, d, n) => (n > 0 ? (((i + d) % n) + n) % n : 0)
-export const rowForDigit = (code) => {
-  const m = /^Digit([1-9])$/.exec(code || '')
-  return m ? Number(m[1]) - 1 : -1
-}
-export const nextTab = (tab) => SHOP_TABS[(SHOP_TABS.indexOf(tab) + 1) % SHOP_TABS.length]
-
-// Tap vs hold of a key (E): 'pending' while it is down and short, 'tap' if released before holdMs,
-// 'hold' once down for holdMs (a release after that is the same 'hold': already handled).
-export function classifyPress(downAt, now, released, holdMs = 300) {
-  const held = now - downAt
-  if (released) return held < holdMs ? 'tap' : 'hold'
-  return held >= holdMs ? 'hold' : 'pending'
-}
+export { classifyPress } from './shopMode'
 
 // Buy / toggle one row; returns whatever the store action returns.
 export function buyRow(row, actions) {
