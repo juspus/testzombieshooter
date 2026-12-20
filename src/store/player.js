@@ -1,6 +1,7 @@
 // Health, armour and perks: damage taken, death, the armour and bandage buys, the perk buys.
 import { cancelLastKillFx } from './combat'
 import { dirDefending } from './shared'
+import { SHOP_CLOSED } from './economy'
 
 export const BASE_HP = 20
 export const BANDAGE_COST = 15
@@ -69,6 +70,8 @@ export const createPlayerSlice = (set, get) => ({
     if (inCoop && coop[mpRole].status !== 'alive') return
     const newHp = Math.max(0, hp - damage)
     set({ hp: newHp, hitEventId: hitEventId + 1, lastHitX: ax, lastHitZ: az })
+    // The desktop side panel never survives a hit (the overlay stays: a paused-feeling menu).
+    if (damage > 0 && get().shopOpen && get().shopMode === 'panel') set({ ...SHOP_CLOSED })
     if (dirDefending(get())) set((s) => ({ director: { ...s.director, turnDamage: s.director.turnDamage + (hp - newHp) } }))
     if (newHp <= 0) {
       // W5: in co-op 0 HP means DOWN (coopRuntime registers the hook); solo is unchanged

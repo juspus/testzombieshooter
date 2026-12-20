@@ -15,6 +15,7 @@ import { BASE_HP } from './player'
 import { createVersus, mailClock, createMail } from './versus'
 import { createDirector } from './director'
 import { freshMachineState } from './machines'
+import { SHOP_CLOSED } from './economy'
 import { cancelLastKillFx } from './combat'
 import { spawnZombies } from './spawns'
 
@@ -147,7 +148,7 @@ export const createRunSlice = (set, get) => ({
       activeItem: 'gun',
       perks: {},
       knifeCooldown: 0,
-      shopOpen: false,
+      ...SHOP_CLOSED,
       walls,
       windowPlanks: {},
       windowPlankStrong: {},
@@ -250,7 +251,7 @@ export const createRunSlice = (set, get) => ({
       savedReserves: { ...EMPTY_SAVED, ...st.savedReserves },
       activeItem: 'gun',
       knifeCooldown: 0,
-      shopOpen: false,
+      ...SHOP_CLOSED,
       plankHits: {},
       waveKills: 0,
       intermissionLeft: intermissionForWave(st.wave),
