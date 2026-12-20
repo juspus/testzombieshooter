@@ -5,18 +5,26 @@ import { _ctx } from './core'
 
 // Keep the AudioContext listener's pose in sync with the local camera each frame.
 // forwardX / forwardZ are the camera's -sin(yaw) / -cos(yaw) unit vector components.
+// Firefox's AudioListener has no positionX / forwardX AudioParams, only the older setPosition /
+// setOrientation methods. This runs inside the player frame loop, so a throw here froze movement
+// and everything after it on Firefox.
 export function setListenerPose(x, y, z, forwardX, forwardZ) {
   if (!_ctx) return
-  const ac = _ctx
-  ac.listener.positionX.value = x
-  ac.listener.positionY.value = y
-  ac.listener.positionZ.value = z
-  ac.listener.forwardX.value = forwardX
-  ac.listener.forwardY.value = 0
-  ac.listener.forwardZ.value = forwardZ
-  ac.listener.upX.value = 0
-  ac.listener.upY.value = 1
-  ac.listener.upZ.value = 0
+  const l = _ctx.listener
+  if (l.positionX) {
+    l.positionX.value = x
+    l.positionY.value = y
+    l.positionZ.value = z
+    l.forwardX.value = forwardX
+    l.forwardY.value = 0
+    l.forwardZ.value = forwardZ
+    l.upX.value = 0
+    l.upY.value = 1
+    l.upZ.value = 0
+  } else if (l.setPosition) {
+    l.setPosition(x, y, z)
+    l.setOrientation(forwardX, 0, forwardZ, 0, 1, 0)
+  }
 }
 
 // Create a PannerNode rooted at a world position and connected to ac.destination.
