@@ -9,8 +9,8 @@ Owner decisions still needed are listed in `docs/LAUNCH_CHECKLIST.md`.
   unlock pacing. If a reviewer can show a paid item changes a gameplay
   number, it's a bug.
 - No dark patterns: no timers, no "limited offer", no fake scarcity, no
-  interstitials, no interrupting a run. One calm CTA on the start screen
-  and one line on the death screen. Players who never pay get the full
+  interrupting a run (ads: see "Ads"; only on the start and death screens, after a 3-minute grace, never for
+  Supporter Pack owners). One calm CTA on the start screen and one line on the death screen. Players who never pay get the full
   game forever.
 - Every paid cosmetic has a free sibling earnable by playing. The locker
   shows both side by side; the paid one is a "thanks", not a gate.
@@ -135,11 +135,34 @@ Anonymous scores (null user_id) never get a badge.
 - Anonymous players: stats/cosmetics persist in `localStorage`
   (`cabin.profile.v1`); on login they merge (max of stats) and upload.
 
-## Why not ads / subscriptions / loot boxes
+## Ads
 
-- Rewarded/interstitial ads interrupt the loop and need portal approval; revisit
-  only as part of a CrazyGames/Poki distribution deal (their SDK, their ads).
+Owner decision 2026-12-20: ads on the own site (Google AdSense display + Google H5 Games Ads), not a portal SDK.
+Code: `src/ads/` (lazy chunk, plain DOM; `eligibility.js` is the pure rule set, `__tests__/ads.test.js` pins it),
+`api/ads-txt.js`, the slot divs are added to the start and death screens by the ads chunk itself.
+
+| Rule | Value |
+|---|---|
+| Where | A fixed-size display banner on the START screen and on the DEATH screen; one full-screen video break on the DEATH screen (H5 `adBreak` type `next`, name `death`, about 3 s after the death screen appears). |
+| Never | During a wave, on intermission / wave-clear, on pause, on navigation buttons (the start banner is skipped if it would touch a menu button or the iOS install tip), in versus / duel / director / co-op runs. |
+| Grace | No ad of any kind (banner included) until the player has 3 minutes of total in-wave play time: unpaused, tab visible, summed across sessions in `localStorage` (`cabin.ads.v1`). `ad_grace_done` fires once. |
+| Cap | At most one video break per 3 minutes (stored in the same key, so a Menu reload does not reset it), on top of Google's own pacing. A break that does not show (no fill, frequency cap) does not use the cap. |
+| Supporter Pack | Owners (`entitlements` includes `supporter_pack`) see no ads. The Locker says so. |
+| During a video | From the moment the break is requested, `#root` is `inert` (no click or key reaches the death buttons), at most 3 s if the ad is slow. Once the ad shows, game audio is held (`setAudioHold(true, 'ad')`; the hold is per owner, so it never resumes under a paused game) and `#root` stays inert until `afterAd` / `adBreakDone` (90 s failsafe). If the player already pressed Retry when the ad starts, the world is paused through `pauseGame()` and stays paused. No fill or a blocked script leaves the screen usable at once. |
+| Kill switch | Everything is off unless the build has `VITE_ADSENSE_CLIENT` (`ca-pub-...`). The banner also needs `VITE_ADSENSE_BANNER_SLOT`. Off in dev / test builds, with `?noads`, and when `navigator.webdriver` is set (smoke and perf scripts are untouched). `?ads=test` turns on Google test ads (`data-adbreak-test`, `data-adtest`) and lifts the dev and webdriver checks, never the kill switch or `?noads`. |
+| Bundle | Without the variable the build contains no ad code and no chunk. With it the main chunk grows by a dynamic `import()` line; the ad chunk is about 3 kB gzip and loads after first paint. The Google script loads only when an ad is about to be requested (after the grace, not a supporter). |
+| Consent | EEA / UK / CH need a Google-certified CMP. We use Google's own (AdSense, Privacy & messaging), served by `adsbygoogle.js`; no custom banner code. Owner step in `docs/LAUNCH_CHECKLIST.md` section 8 (step 8.5, required before the client id is set). `public/privacy.html` and `terms.html` describe the ads. |
+| Analytics | `ad_banner_view` ({ where }), `ad_break` ({ name, result: Google's `breakStatus` }), `ad_grace_done`. |
+
+`/ads.txt` is a Vercel rewrite to `api/ads-txt.js`, built from the server env var `ADSENSE_PUB_ID` (404 when unset).
+
+Ads are not interstitials in the old sense: nothing interrupts a run, and the one video sits on the screen the
+player already stopped on. Revisit the numbers (grace, cap) from the `ad_break` results and the D1 return rate.
+
+## Why not subscriptions / loot boxes
+
 - Subscription has nothing recurring to sell. Loot boxes are a dark pattern.
+- Portal ads (CrazyGames / Poki, their SDK) stay a separate decision; this section is only the own-site ads.
 
 ## Server implementation notes
 

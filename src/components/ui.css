@@ -414,6 +414,19 @@
 
 }
 
+/* ── Ads (src/ads) ───────────────────────────────────────────────────────── */
+/* The slots are added by src/ads/index.js (a fixed size, [data-ad-on]); a build without ads has none.
+   Death: in the screen's own flow, under the buttons. Start: pinned bottom right, clear of the menu column;
+   on narrow screens centred at the bottom (src/ads skips it if it would touch a menu button or the iOS install tip). Hidden while a menu panel is open. */
+[data-ad-where] { display: none; }
+[data-ad-on] { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+[data-ad-where="death"] { flex: none; margin-top: clamp(8px, 2vmin, 16px); max-width: 100%; }
+[data-ad-where="start"] { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1; }
+.menu-screen.has-panel [data-ad-where="start"] { display: none; }
+@media (max-width: 640px) {
+  [data-ad-where="start"] { right: auto; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+
 /* ── iOS "Add to Home Screen" tip (InstallHint) ──────────────────────────── */
 /* Bottom-right, clear of the left menu column (230-300px + gap) on landscape;
    full width along the bottom on portrait. Hidden while a sub-panel is open. */

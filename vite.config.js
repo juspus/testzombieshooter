@@ -1,12 +1,15 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // Bridge Vercel's build-time VERCEL_ENV ('production' | 'preview' | 'development')
   // into client code so debug-only features can check it at runtime.
   define: {
     'import.meta.env.VITE_VERCEL_ENV': JSON.stringify(process.env.VERCEL_ENV || 'development'),
+    // Ads kill switch (src/main.jsx loads src/ads/index.js only when it is set): always defined, so a build without a
+    // client id folds the ads import away at build time (vite leaves an unset VITE_ variable as a runtime lookup).
+    'import.meta.env.VITE_ADSENSE_CLIENT': JSON.stringify(loadEnv(mode, process.cwd(), 'VITE_').VITE_ADSENSE_CLIENT || ''),
   },
   plugins: [
     react(),
@@ -85,4 +88,4 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', '.claude/**'],
     globals: true,
   },
-})
+}))

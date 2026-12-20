@@ -4,24 +4,29 @@
 import { useSettings } from '../settings'
 
 export let _ctx = null
-let _audioHold = false   // true while the game is paused: don't auto-resume the context
+// Who is holding the context suspended: 'pause' (the game is paused) and 'ad' (a video ad plays). It stays
+// suspended, and nothing auto-resumes it, until every holder has let go.
+const _holders = new Set()
+const _held = () => _holders.size > 0
 
 export function ctx() {
   if (!_ctx) { _ctx = new (window.AudioContext || window.webkitAudioContext)(); _installMasterBus(_ctx) }
   // Resume if browser suspended it (autoplay policy), but not while paused
-  if (_ctx.state === 'suspended' && !_audioHold) _ctx.resume()
+  if (_ctx.state === 'suspended' && !_held()) _ctx.resume()
   return _ctx
 }
 
 // Shared AudioContext (progressSounds uses this too). Created lazily.
 export function getAudioContext() { return ctx() }
 
-// Pause / unpause: suspend the context while the game is paused, resume after.
-export function setAudioHold(hold) {
-  _audioHold = hold
+// Hold / release the context for one owner: suspend while anyone holds it, resume only when the last holder
+// lets go (so an ad ending cannot resume audio under a paused game). The default owner is the pause menu.
+export function setAudioHold(hold, owner = 'pause') {
+  if (hold) _holders.add(owner)
+  else _holders.delete(owner)
   if (!_ctx) return
   try {
-    if (hold) _ctx.suspend?.()
+    if (_held()) _ctx.suspend?.()
     else _ctx.resume?.()
   } catch { /* audio unavailable */ }
 }
@@ -36,7 +41,7 @@ export function installAudioUnlock() {
   const unlock = () => {
     try {
       const ac = ctx()
-      if (_audioHold) return
+      if (_held()) return
       const p = ac.resume?.()
       const done = () => {
         if (ac.state === 'running') events.forEach((e) => document.removeEventListener(e, unlock, true))
@@ -103,7 +108,7 @@ export const _musicOut = (ac) => _musicGain ?? ac.destination
 // Skipped while the game is paused: the context is suspended and it would queue up.
 let _lastPreview = 0
 export function playVolumePreview(kind = 'sfx') {
-  if (_audioHold) return
+  if (_held()) return
   const ac = ctx()
   const now = performance.now()
   if (now - _lastPreview < 140) return

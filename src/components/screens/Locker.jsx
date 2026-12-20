@@ -175,10 +175,10 @@ export function LockerPanel({ user, notice }) {
           SUPPORT THE DEV — {priceLabel} · one-time
         </div>
         <div style={{ color: '#888', fontSize: 'max(var(--ui-fs-min), clamp(8px, 1.6vmin, 11px))', letterSpacing: 1, lineHeight: 1.6, marginTop: 4 }}>
-          Gold &amp; Obsidian finishes · Dot, Chevron &amp; Circle crosshairs · Red &amp; Cyan colours · Ember knife · leaderboard badge
+          Gold &amp; Obsidian finishes · Dot, Chevron &amp; Circle crosshairs · Red &amp; Cyan colours · Ember knife · leaderboard badge · no ads
         </div>
         <div style={{ color: '#666', fontSize: 'max(var(--ui-fs-min), clamp(8px, 1.5vmin, 10px))', letterSpacing: 1, marginTop: 2 }}>
-          Cosmetics only — the whole game stays free.
+          No gameplay perks — the whole game stays free.
         </div>
         {button}
         {error && (

@@ -19,3 +19,8 @@ createRoot(document.getElementById('root')).render(
 
 // Pull the Supabase SDK chunk in when idle, after first paint.
 preloadSupabase()
+
+// Ads (src/ads/index.js): its own lazy chunk that starts itself, and only in a build with VITE_ADSENSE_CLIENT.
+// vite.config.js always defines that variable ('' when unset), so a build without it drops this line and
+// never emits the chunk.
+if (import.meta.env.VITE_ADSENSE_CLIENT) import('./ads').catch(() => {})

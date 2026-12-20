@@ -49,3 +49,19 @@ serves it to the game; with nothing set, co-op works as before (direct/STUN only
 ## 7. Distribution (revenue multiplier — after the above works)
 - Submit to CrazyGames and Poki (rev-share on their ads, they bring traffic). Needs their SDK; see TODO.md.
 - itch.io page (pay-what-you-want) pointing at cabin.puodzius.dev.
+
+## 8. Ads (own site, Google): all of it is OFF until step 8.7
+The code is live-safe without any of this: with `VITE_ADSENSE_CLIENT` unset the build has no ad code at all.
+- [ ] 8.1 Hosting: Vercel Hobby is for non-commercial use only. A site that shows ads must be on Vercel Pro (or move hosting) before the ad env vars go live.
+- [ ] 8.2 Apply for Google AdSense for `cabin.puodzius.dev` (needs the privacy page filled in: step 4). Wait for site approval.
+- [ ] 8.3 In AdSense apply for H5 Games Ads (Ad Placement API) for the same site. Until it is approved the video break returns no ad; the banner works with plain AdSense.
+- [ ] 8.4 AdSense -> Ads -> By ad unit -> Display ads -> fixed size, create one unit (any size; the code requests 728x90, 320x100 or 320x50 fixed). Copy its slot id (digits).
+- [ ] 8.5 **Consent, REQUIRED before 8.7** (EEA, UK, Switzerland): AdSense -> Privacy & messaging -> create a GDPR message (Google's CMP, IAB TCF) and publish it for the site. No code is needed; `adsbygoogle.js` shows it. Do not set `VITE_ADSENSE_CLIENT` until this is published: ads go to everyone at once, EEA visitors included.
+- [ ] 8.6 Fill the `[OWNER_*]` placeholders in `public/privacy.html` and `terms.html` (step 4); they now describe the ads.
+- [ ] 8.7 Vercel env vars (Production only, not Preview), then redeploy:
+  - `VITE_ADSENSE_CLIENT` = `ca-pub-XXXXXXXXXXXXXXXX` (build time; this is the kill switch; a malformed id counts as unset)
+  - `VITE_ADSENSE_BANNER_SLOT` = the unit's slot id (without it there is no banner, only the video)
+  - `ADSENSE_PUB_ID` = `pub-XXXXXXXXXXXXXXXX` (server; serves `/ads.txt`)
+- [ ] 8.8 Check `https://cabin.puodzius.dev/ads.txt` shows `google.com, pub-..., DIRECT, f08c47fec0942fa0`, and that AdSense shows the site as "Ready".
+- [ ] 8.9 Test before real traffic: open `https://cabin.puodzius.dev/?ads=test` after setting `{"ms":200000,"lastBreakAt":0}` in localStorage under `cabin.ads.v1` (or play 3 minutes). Expect: Google test banner on the start and death screens, a test video about 3 s after dying, game audio muted during it, buttons usable after. Also check: no ad for a Supporter Pack account, none with `?noads`.
+- [ ] 8.10 Watch `ad_banner_view`, `ad_break` (props.result: `viewed`, `dismissed`, `noAdPreloaded`, `frequencyCapped`...) and `ad_grace_done` in the `events` table, and the D1 return rate, for a week. If returns drop, lengthen the grace or the cap (`src/ads/eligibility.js`).
