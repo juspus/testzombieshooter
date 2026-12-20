@@ -5,6 +5,16 @@ start of every session. Keep entries short — a few lines each.
 
 ## Active
 
+- ADS (2026-12-20, owner: "we need to add ads in the screens"; card r-ads, PR #153). Owner picked: Google
+  on the own site (AdSense banner start + death screens, H5 Games Ads video at death, max 1 per 3 min),
+  no ads until 3 min of in-wave play, Supporter Pack = ad-free. src/ads/ (lazy chunk, starts itself),
+  off unless VITE_ADSENSE_CLIENT; off in co-op/versus/dev/webdriver/?noads; ?ads=test. setAudioHold is
+  now per owner ('pause' default, 'ad'). Ads-on main chunk 162.08 kB vs 162 limit (owner decision).
+  Owner steps: LAUNCH_CHECKLIST section 8 (Vercel Pro, AdSense + H5 approval, CMP before env vars).
+- EARNINGS MODEL (2026-12-20, card r-earnings-model): reports/Realistic monthly earnings.md +
+  reports/earnings-model.py. Month 12: median ~EUR -5/mo net, P90 ~250, P(>0) 45%, P(>1k) 1.3%;
+  break-even ~2,000 own-site players/mo. Only 23% of today's players reach 3 min of play.
+
 - MARKETING + MONETIZATION RESEARCH (2026-12-20, owner: "find a path to market and monetize";
   card r-market-research). Report: `reports/Marketing and monetization path.md`. Verdict: fix retention
   first (88 devices since 25 Oct, 8% return, median death wave 2, no organic traffic), then meta/PNG
