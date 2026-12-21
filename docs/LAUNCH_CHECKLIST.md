@@ -52,7 +52,7 @@ serves it to the game; with nothing set, co-op works as before (direct/STUN only
 
 ## 8. Ads (own site, Google): all of it is OFF until step 8.7
 The code is live-safe without any of this: with `VITE_ADSENSE_CLIENT` unset the build has no ad code at all.
-- [ ] 8.1 Hosting: Vercel Hobby is for non-commercial use only. A site that shows ads must be on Vercel Pro (or move hosting) before the ad env vars go live.
+- [x] 8.1 Hosting: owner decision 2026-12-21, stay on Vercel Hobby with ads on. Known risk: Hobby is for non-commercial use only (vercel.com/docs/limits/fair-use-guidelines), so Vercel may pause the project, which takes the whole game offline (a paused Hobby team usually waits 30 days). If that happens: upgrade to Pro to restore at once, or move hosting (Cloudflare Pages: static files free, the api/ functions need porting). Revisit when the game reaches ~1-2k players a month.
 - [ ] 8.2 Apply for Google AdSense for `cabin.puodzius.dev` (needs the privacy page filled in: step 4). Wait for site approval.
 - [ ] 8.3 In AdSense apply for H5 Games Ads (Ad Placement API) for the same site. Until it is approved the video break returns no ad; the banner works with plain AdSense.
 - [ ] 8.4 AdSense -> Ads -> By ad unit -> Display ads -> fixed size, create one unit (any size; the code requests 728x90, 320x100 or 320x50 fixed). Copy its slot id (digits).

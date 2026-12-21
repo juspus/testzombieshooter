@@ -10,7 +10,9 @@ start of every session. Keep entries short — a few lines each.
   no ads until 3 min of in-wave play, Supporter Pack = ad-free. src/ads/ (lazy chunk, starts itself),
   off unless VITE_ADSENSE_CLIENT; off in co-op/versus/dev/webdriver/?noads; ?ads=test. setAudioHold is
   now per owner ('pause' default, 'ad'). Ads-on main chunk 162.08 kB vs 162 limit (owner decision).
-  Owner steps: LAUNCH_CHECKLIST section 8 (Vercel Pro, AdSense + H5 approval, CMP before env vars).
+  Owner steps: LAUNCH_CHECKLIST section 8 (AdSense + H5 approval, CMP before env vars).
+  Owner chose (2026-12-21) to stay on Vercel HOBBY with ads on, knowing Hobby is non-commercial and a
+  pause takes the game offline; fallback = Pro or Cloudflare Pages. Don't re-raise unless it bites.
 - EARNINGS MODEL (2026-12-20, card r-earnings-model): reports/Realistic monthly earnings.md +
   reports/earnings-model.py. Month 12: median ~EUR -5/mo net, P90 ~250, P(>0) 45%, P(>1k) 1.3%;
   break-even ~2,000 own-site players/mo. Only 23% of today's players reach 3 min of play.
