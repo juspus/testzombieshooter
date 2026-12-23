@@ -14,10 +14,11 @@ button:hover{background:#aa0000}
 </head><body><main>
 <nav><a href="/">&larr; Back to game</a> &middot; <a href="/terms.html">Terms</a></nav>
 <h1>Privacy Policy</h1>
-<p class="upd">Last updated: 2026-12-20</p>
-<p>Controller: <span class="ph">[OWNER_NAME]</span>, <span class="ph">[OWNER_COUNTRY]</span>. Contact: <span class="ph">[OWNER_EMAIL]</span>. No third-party trackers other than Google's ad services, which run only once ads are switched on and only for players who have not bought the Supporter Pack (see Advertising).</p>
+<p class="upd">Last updated: 2026-12-23</p>
+<p>Controller: Justas Puod&#382;ius, Lithuania. Contact: <a href="mailto:justas.puodzius@gmail.com">justas.puodzius@gmail.com</a>. No third-party trackers other than Google's ad services, which run only once ads are switched on and only for players who have not bought the Supporter Pack (see Advertising).</p>
 
 <h2>What we collect</h2>
+<p><b>Legal basis:</b> your account and purchases: to provide what you asked for (contract). Gameplay analytics, crash reports and logs: our legitimate interest in running and improving the game. Personalised ads in the EEA, UK and Switzerland: your consent, given and changed through Google's consent message.</p>
 <p><b>If you sign in:</b></p>
 <ul>
 <li>Your Google account id and email address (held by Supabase Auth).</li>
@@ -34,12 +35,24 @@ button:hover{background:#aa0000}
 <h2>Why</h2>
 <p>Account and purchase data: to run your account and deliver what you bought (contract). Anonymous events: to balance the game and measure how many players find and buy the Supporter Pack (our legitimate interest in improving a small game).</p>
 
+<h2>What other players and the public see</h2>
+<ul>
+<li><b>Leaderboards</b>: your username, wave, kills and date, and a supporter badge if you bought the pack. Anyone can see them.</li>
+<li><b>Co-op and versus</b>: these connect your browser directly to the other player's (WebRTC). As with most peer-to-peer games, that player's browser can see your IP address. Only play with people you are fine sharing that with, or use a VPN. Room codes are random; the public list of open runs shows only the code, map and wave, never a name.</li>
+<li><b>Share links</b>: a score you share contains your wave, kills and username.</li>
+</ul>
+
+<h2>Logs and crash reports</h2>
+<p>Our host (Vercel) keeps standard server logs, including IP address and browser, for a short time to run and protect the service. If the game crashes it sends a short error report (the error message, browser family and game version), with no personal data; it respects the analytics opt-out below.</p>
+
 <h2>Who processes it</h2>
 <ul>
 <li><b>Supabase</b>: database and sign-in. Region: EU (eu-north-1).</li>
 <li><b>Vercel</b>: hosting and server logs.</li>
 <li><b>Stripe</b>: payments.</li>
-<li><b>Google</b>: sign-in, and advertising (AdSense and Google H5 Games Ads) once you have played for a few minutes.</li>
+<li><b>Google</b>: sign-in, and advertising (AdSense and Google H5 Games Ads) once you have played for a few minutes. Also a Google STUN server that helps co-op players connect.</li>
+<li><b>PeerJS</b> (peerjs.com): the public server that introduces two co-op players to each other.</li>
+<li><b>A TURN relay provider</b>, if one is set up: it passes co-op traffic along when a direct connection fails (common on mobile data).</li>
 </ul>
 <p>Some of these providers may process data outside the EU under their own safeguards. We don't sell data.</p>
 
@@ -47,7 +60,7 @@ button:hover{background:#aa0000}
 <p>Gameplay events: 12 months. Account data: until you ask us to delete it. Purchase records may be kept as long as tax or accounting law requires.</p>
 
 <h2>Your rights</h2>
-<p>You can ask for access to your data, correction, or deletion by emailing <span class="ph">[OWNER_EMAIL]</span>. Deleting your account removes your profile and entitlements; your past scores stay on the leaderboard but become anonymous. You can also complain to your local data protection authority.</p>
+<p>You can ask for access to your data, correction, deletion or a copy to take elsewhere by emailing <a href="mailto:justas.puodzius@gmail.com">justas.puodzius@gmail.com</a>. We answer within one month. Deleting your account removes your profile and entitlements; your past scores stay on the leaderboard but become anonymous. You can also complain to the Lithuanian State Data Protection Inspectorate (<a href="https://vdai.lrv.lt/en/">vdai.lrv.lt</a>) or to the data protection authority where you live.</p>
 
 <h2>Cookies and localStorage</h2>
 <p>We use functional storage: your sign-in session, game settings, the anonymous id above, and a counter of your play time and of the last ad break, which decides when ads may start. Ads are served by Google, which may set its own cookies; see Advertising below.</p>

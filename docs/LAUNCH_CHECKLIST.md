@@ -32,7 +32,7 @@ serves it to the game; with nothing set, co-op works as before (direct/STUN only
 - Short-lived-credential providers (e.g. Cloudflare Realtime TURN) are not supported yet.
 
 ## 4. Legal (required by Stripe & Google OAuth consent screen)
-- [ ] Fill in the placeholders (your name/entity, contact email, country) in `public/terms.html` and `public/privacy.html`.
+- [x] Fill in the placeholders (your name/entity, contact email, country) in `public/terms.html` and `public/privacy.html` (2026-12-23, pending owner review).
 - [ ] Link the privacy URL in the Google Cloud OAuth consent screen.
 
 ## 5. Verify end to end (test mode first)
@@ -57,7 +57,7 @@ The code is live-safe without any of this: with `VITE_ADSENSE_CLIENT` unset the 
 - [ ] 8.3 In AdSense apply for H5 Games Ads (Ad Placement API) for the same site. Until it is approved the video break returns no ad; the banner works with plain AdSense.
 - [ ] 8.4 AdSense -> Ads -> By ad unit -> Display ads -> fixed size, create one unit (any size; the code requests 728x90, 320x100 or 320x50 fixed). Copy its slot id (digits).
 - [ ] 8.5 **Consent, REQUIRED before 8.7** (EEA, UK, Switzerland): AdSense -> Privacy & messaging -> create a GDPR message (Google's CMP, IAB TCF) and publish it for the site. No code is needed; `adsbygoogle.js` shows it. Do not set `VITE_ADSENSE_CLIENT` until this is published: ads go to everyone at once, EEA visitors included.
-- [ ] 8.6 Fill the `[OWNER_*]` placeholders in `public/privacy.html` and `terms.html` (step 4); they now describe the ads.
+- [x] 8.6 Fill the `[OWNER_*]` placeholders in `public/privacy.html` and `terms.html` (step 4); they now describe the ads.
 - [ ] 8.7 Vercel env vars (Production only, not Preview), then redeploy:
   - `VITE_ADSENSE_CLIENT` = `ca-pub-XXXXXXXXXXXXXXXX` (build time; this is the kill switch; a malformed id counts as unset)
   - `VITE_ADSENSE_BANNER_SLOT` = the unit's slot id (without it there is no banner, only the video)
